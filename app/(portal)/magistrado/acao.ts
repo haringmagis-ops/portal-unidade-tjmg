@@ -1,0 +1,62 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/user";
+import { ehMagistrado } from "@/lib/papel";
+import { demoMode } from "@/lib/config";
+import { chamar } from "@/lib/despachos";
+
+export type EstadoAssin = { ok?: boolean; erro?: string };
+
+const t = (f: FormData, k: string, max = 200) => String(f.get(k) || "").trim().slice(0, max);
+
+/** Marca um pedido da fila como assinado: a linha vai para a aba "Assinados" da planilha. */
+export async function marcarAssinado(_: EstadoAssin, f: FormData): Promise<EstadoAssin> {
+  const u = await requireUser();
+  if (!(await ehMagistrado(u))) return { erro: "Só o juiz pode marcar como assinado." };
+  const pedido = { recebido: t(f, "recebido", 40), processo: t(f, "processo", 60), ato: t(f, "ato", 200) };
+  if (!pedido.processo) return { erro: "Pedido não identificado." };
+  if (demoMode) return { ok: true };
+  const r = await chamar<{ ok?: boolean; erro?: string }>({ acao: "assinado", ...pedido });
+  if (!r) return { erro: "Não foi possível falar com a planilha agora. Tente de novo." };
+  if (!r.ok) return { erro: r.erro || "Não foi possível marcar." };
+  for (const p of ["/assinaturas", "/", "/magistrado"]) revalidatePath(p);
+  return { ok: true };
+}
+
+/** Dias em que a advocacia só marca despacho por videoconferência. */
+export async function incluirSemPresencial(f: FormData): Promise<void> {
+  const u = await requireUser();
+  if (!(await ehMagistrado(u))) return;
+  const data = t(f, "data", 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || demoMode) return;
+  const { marcarSemPresencial } = await import("@/lib/despachos");
+  await marcarSemPresencial({ op: "incluir", data, ate: t(f, "ate", 10), motivo: t(f, "motivo", 120), por: u.name || u.email || "" });
+  for (const p of ["/magistrado", "/oab/despacho"]) revalidatePath(p);
+}
+
+export async function removerSemPresencial(f: FormData): Promise<void> {
+  const u = await requireUser();
+  if (!(await ehMagistrado(u))) return;
+  const data = t(f, "data", 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || demoMode) return;
+  const { marcarSemPresencial } = await import("@/lib/despachos");
+  await marcarSemPresencial({ op: "remover", data });
+  for (const p of ["/magistrado", "/oab/despacho"]) revalidatePath(p);
+}
+
+/** O juiz cancela um despacho marcado pela advocacia (o advogado recebe e-mail). */
+export async function cancelarDespachoJuiz(_: EstadoAssin, f: FormData): Promise<EstadoAssin> {
+  const u = await requireUser();
+  if (!(await ehMagistrado(u))) return { erro: "Só o juiz pode cancelar despachos." };
+  const id = t(f, "id", 200);
+  if (!id) return { erro: "Despacho não identificado." };
+  if (demoMode) return { ok: true };
+  const { cancelarDespacho } = await import("@/lib/despachos");
+  const { perfil } = await import("@/lib/papel");
+  const eu = await perfil(u);
+  const r = await cancelarDespacho({ id, por: eu.nome, motivo: t(f, "motivo", 300) });
+  if (!r) return { erro: "Não foi possível falar com a agenda agora. Tente de novo." };
+  if (r.erro) return { erro: r.erro };
+  for (const p of ["/magistrado", "/pauta", "/"]) revalidatePath(p);
+  return { ok: true };
+}

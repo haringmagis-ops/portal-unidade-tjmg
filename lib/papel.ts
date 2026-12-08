@@ -1,0 +1,60 @@
+import "server-only";
+import { config, demoMode, googleConfigured } from "./config";
+import { readSheet } from "./google";
+import type { User } from "./user";
+import { getUnidade } from "./unidade";
+
+/** Quem é o magistrado: variável MAGISTRADO_EMAILS ou setor "Juiz" na aba Acessos. */
+const FIXOS = (process.env.MAGISTRADO_EMAILS || "")
+  .split(/[,;\s]+/)
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
+/** Publicam avisos e fotos sem validação: cargos de Assessor e Chefe de Secretaria (aba Acessos)
+ * e os nomes listados na aba Unidade ("Publicam avisos sem validação"). */
+const CARGOS_PUBLICAM = /^(assessor|chefe de secretaria)/i;
+
+const sem = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+type Linha = { email: string; nome: string; setor: string };
+
+async function acessos(): Promise<Linha[]> {
+  if (!googleConfigured || !config.sheetMuralId) return [];
+  try {
+    const rows = await readSheet(config.sheetMuralId, "Acessos!A2:C500", 120);
+    return rows.map((r) => ({ email: sem(r[0] || ""), nome: (r[1] || "").trim(), setor: (r[2] || "").trim() }));
+  } catch {
+    return [];
+  }
+}
+
+// Só no modo demonstração: DEMO_COMO="Nome" mostra o portal como esse servidor.
+const DEMO_COMO = demoMode ? (process.env.DEMO_COMO || "").trim() : "";
+
+export async function ehMagistrado(u: User): Promise<boolean> {
+  if (DEMO_COMO) return false;
+  if (demoMode || u.demo) return true;
+  const e = u.email.toLowerCase();
+  if (FIXOS.includes(e)) return true;
+  return (await acessos()).some((l) => l.email === e && /^ju[ií]z/i.test(l.setor));
+}
+
+/** Administrador do portal (cadastra usuários): as contas de MAGISTRADO_EMAILS . */
+export function ehAdmin(u: User): boolean {
+  if (DEMO_COMO) return false;
+  if (demoMode || u.demo) return true;
+  return FIXOS.includes(u.email.toLowerCase());
+}
+
+
+/** Nome cadastrado (ou o do Google), papéis e se publica aviso sem validação. */
+export async function perfil(u: User): Promise<{ nome: string; magistrado: boolean; chefia: boolean; publicaDireto: boolean; admin: boolean }> {
+  const magistrado = await ehMagistrado(u);
+  const linha = (await acessos()).find((l) => l.email === u.email.toLowerCase());
+  const nome = DEMO_COMO || linha?.nome || (u.demo ? "Juiz(a) da unidade" : u.name);
+  const n = sem(nome);
+  const { publicamDireto } = await getUnidade();
+  const publicaDireto = magistrado || CARGOS_PUBLICAM.test(linha?.setor || "") || publicamDireto.some((p) => n.startsWith(p));
+  const chefia = !magistrado && /chefe/i.test(linha?.setor || "") && !/contadoria/i.test(linha?.setor || "");
+  return { nome, magistrado, chefia, publicaDireto, admin: ehAdmin(u) };
+}

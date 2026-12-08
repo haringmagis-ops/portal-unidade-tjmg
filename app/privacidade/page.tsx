@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { getUnidade } from "@/lib/unidade";
+
+export const metadata: Metadata = { title: "Privacidade" };
+
+export default async function Privacidade() {
+  const u = await getUnidade();
+  return (
+    <main className="pagina estreita">
+      <div>
+        <h1 className="titulo-sm">Privacidade</h1>
+        <p className="sub">Portal interno dos servidores da {u.nome}.</p>
+      </div>
+      <div className="prosa">
+        <p>
+          O login usa a sua conta Google apenas para confirmar seu nome e e-mail. O portal não lê seus e-mails, sua agenda,
+          seus arquivos nem qualquer outro dado da sua conta.
+        </p>
+        <p>
+          O acesso é restrito aos e-mails autorizados pelo gabinete. O portal não guarda dados pessoais além do registro de
+          sessão no seu navegador, que expira em 12 horas ou quando você clica em Sair.
+        </p>
+        <p>
+          Pauta, avisos, escala e fila de assinaturas são lidos de planilhas do gabinete, somente para exibição a usuários
+          autorizados.
+        </p>
+        <p>Dúvidas: fale com o gabinete da Vara.</p>
+        <p><Link href="/entrar">Voltar para a entrada</Link></p>
+      </div>
+    </main>
+  );
+}

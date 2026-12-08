@@ -1,0 +1,1110 @@
+/**
+ * DESPACHOS COM ADVOGADOS — agenda online pelo portal.
+ *
+ * instalarDespachos() → rode UMA vez: cria a agenda "Despachos – Advocacia",
+ *                       a aba "Config" (chave secreta lida pelo portal) e
+ *                       mostra o que falta para publicar o app da Web.
+ * doPost(e)           → recebe os pedidos do portal: "horarios" (lista os horários
+ *                       livres) e "agendar" (grava o despacho e manda o e-mail).
+ */
+const DESP = {
+  NOME_AGENDA: 'Despachos – Advocacia',
+  DIAS_SEMANA: [1, 2, 3, 4, 5],   // segunda a sexta
+  INICIO: '13:00',
+  FIM: '17:00',
+  MINUTOS: 10,
+  DIAS_A_FRENTE: 14,              // oferece horários das próximas 2 semanas
+  ANTECEDENCIA_HORAS: 18,         // não oferece horário com menos de 18h de antecedência
+  TZ: 'America/Sao_Paulo',
+  // evento de dia inteiro cujo título contenha uma destas palavras bloqueia o dia todo
+  BLOQUEIA_DIA: /recesso|feriado|f[ée]rias|j[úu]ri|plant[ãa]o|ponto facultativo|dia da justi|licen[çc]a|afastamento|curso|sem expediente|despachos? suspens/i,
+};
+
+function calDespachos_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('DESPACHOS_AGENDA');
+  if (id) { const c = CalendarApp.getCalendarById(id); if (c) return c; }
+  const c = CalendarApp.createCalendar(DESP.NOME_AGENDA, { timeZone: DESP.TZ, color: CalendarApp.Color.GRAY });
+  props.setProperty('DESPACHOS_AGENDA', c.getId());
+  return c;
+}
+
+function instalarDespachos() {
+  const cal = calDespachos_();
+  const props = PropertiesService.getScriptProperties();
+  let chave = props.getProperty('DESPACHOS_CHAVE');
+  if (!chave) { chave = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('DESPACHOS_CHAVE', chave); }
+  const ss = planilhaMural_();
+  const cfg = ss.getSheetByName('Config') || ss.insertSheet('Config');
+  cfg.getRange('A1:B1').setValues([['Chave dos despachos (não compartilhe)', chave]]);
+  if (!cfg.getRange('A2').getValue()) cfg.getRange('A2:B2').setValues([['Endereço do app da Web', '']]);
+  cfg.hideSheet();
+  Logger.log('AGENDA_DESPACHOS=' + cal.getId());
+  Logger.log('Agora: Implantar > Nova implantação > App da Web (Executar como: eu; Acesso: Qualquer pessoa) e cole o endereço em Config!B2.');
+}
+
+function doPost(e) {
+  let p = {};
+  try { p = JSON.parse(e.postData.contents); } catch (err) { return json_({ erro: 'pedido inválido' }); }
+  const chave = PropertiesService.getScriptProperties().getProperty('DESPACHOS_CHAVE');
+  if (!chave || p.chave !== chave) return json_({ erro: 'não autorizado' });
+  if (p.acao === 'horarios') return json_({ horarios: horariosLivres_() });
+  if (p.acao === 'agendar') return json_(agendar_(p));
+  if (p.acao === 'priorizar') return json_(priorizar_(p));
+  if (p.acao === 'tarefa') return json_(tarefa_(p));
+  if (p.acao === 'numeros') return json_(numeros_(p));
+  if (p.acao === 'compromisso') return json_(compromisso_(p));
+  if (p.acao === 'aviso') return json_(aviso_(p));
+  if (p.acao === 'assinado') return json_(assinado_(p));
+  if (p.acao === 'providencia') return json_(providencia_(p));
+  if (p.acao === 'despachos') return json_(listaDespachos_(p));
+  if (p.acao === 'cancelarDespacho') return json_(cancelarDespacho_(p));
+  if (p.acao === 'reagir') return json_(reagir_(p));
+  if (p.acao === 'preparo') return json_(preparo_(p));
+  if (p.acao === 'foto') return json_(foto_(p));
+  if (p.acao === 'fotosPasta') return json_(fotosPasta_());
+  if (p.acao === 'semPresencial') return json_(semPresencial_(p));
+  if (p.acao === 'acesso') return json_(acesso_(p));
+  if (p.acao === 'conferencia') return json_(conferencia_(p));
+  if (p.acao === 'pedido') return json_(pedido_(p));
+  if (p.acao === 'oab') return json_(oab_(p));
+  return json_({ erro: 'ação desconhecida' });
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function hm_(s) { const x = s.split(':'); return Number(x[0]) * 60 + Number(x[1]); }
+
+/** Horários livres: janela de despacho menos tudo que já está nas duas agendas. */
+function horariosLivres_() {
+  const agora = new Date();
+  const ini = new Date(agora.getTime());
+  ini.setHours(0, 0, 0, 0);
+  const fim = new Date(ini.getTime() + (DESP.DIAS_A_FRENTE + 1) * 86400000);
+  const gab = CalendarApp.getCalendarById(agendaGabinete_());
+  let eventos = (gab ? gab.getEvents(ini, fim) : []).concat(calDespachos_().getEvents(ini, fim));
+  try { eventos = eventos.concat(calCompromissos_().getEvents(ini, fim)); } catch (err) { /* sem agenda de compromissos */ }
+  const ocupado = [];
+  const diasBloqueados = {};
+  eventos.forEach(function (ev) {
+    if (ev.isAllDayEvent()) {
+      // etiquetas de dia inteiro (CRIMINAL, CÍVEL...) não bloqueiam; só recesso, feriado, férias, júri etc.
+      if (!DESP.BLOQUEIA_DIA.test(ev.getTitle())) return;
+      for (let d = new Date(ev.getAllDayStartDate()); d < ev.getAllDayEndDate(); d = new Date(d.getTime() + 86400000)) {
+        diasBloqueados[Utilities.formatDate(d, DESP.TZ, 'yyyy-MM-dd')] = true;
+      }
+    } else {
+      ocupado.push([ev.getStartTime().getTime(), ev.getEndTime().getTime()]);
+    }
+  });
+  const limite = agora.getTime() + DESP.ANTECEDENCIA_HORAS * 3600000;
+  const lista = [];
+  for (let i = 0; i <= DESP.DIAS_A_FRENTE; i++) {
+    const dia = new Date(ini.getTime() + i * 86400000 + 12 * 3600000); // meio-dia, evita erro de fuso
+    const ymd = Utilities.formatDate(dia, DESP.TZ, 'yyyy-MM-dd');
+    const dow = Number(Utilities.formatDate(dia, DESP.TZ, 'u')) % 7; // 1=seg ... 7=dom -> 0
+    if (DESP.DIAS_SEMANA.indexOf(dow) < 0 || diasBloqueados[ymd]) continue;
+    for (let m = hm_(DESP.INICIO); m + DESP.MINUTOS <= hm_(DESP.FIM); m += DESP.MINUTOS) {
+      const hh = ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2);
+      const t0 = Utilities.parseDate(ymd + ' ' + hh, DESP.TZ, 'yyyy-MM-dd HH:mm').getTime();
+      const t1 = t0 + DESP.MINUTOS * 60000;
+      if (t0 < limite) continue;
+      const choca = ocupado.some(function (o) { return t0 < o[1] && t1 > o[0]; });
+      if (!choca) lista.push(new Date(t0).toISOString());
+    }
+  }
+  return lista;
+}
+
+function agendar_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ini = new Date(p.inicio);
+    if (isNaN(ini.getTime())) return { erro: 'Horário inválido.' };
+    if (horariosLivres_().indexOf(ini.toISOString()) < 0) return { erro: 'Esse horário acabou de ser ocupado. Escolha outro.' };
+    const email = String(p.email || '').trim().toLowerCase();
+    const cal = calDespachos_();
+    const futuros = cal.getEvents(new Date(), new Date(Date.now() + 60 * 86400000))
+      .filter(function (ev) { return (ev.getTag('email') || '') === email; });
+    if (futuros.length) {
+      return { erro: 'Você já tem um despacho marcado para ' +
+        Utilities.formatDate(futuros[0].getStartTime(), DESP.TZ, "dd/MM 'às' HH:mm") + '. Só é possível ter um despacho agendado por vez.' };
+    }
+    const fim = new Date(ini.getTime() + DESP.MINUTOS * 60000);
+    const presencial = p.modalidade === 'presencial';
+    if (presencial && diasSemPresencial_().indexOf(Utilities.formatDate(ini, DESP.TZ, 'yyyy-MM-dd')) >= 0) {
+      return { erro: 'Neste dia o despacho é só por videoconferência. Escolha a videoconferência ou outro dia.' };
+    }
+    const LOCAL_FORUM = UNI_().endereco || 'Gabinete do juiz, no fórum';
+    const titulo = (presencial ? 'Despacho presencial – ' : 'Despacho – ') + p.nome + ' (OAB ' + p.oab + ')';
+    const desc = [
+      'Despacho agendado pelo portal da advocacia.',
+      'Modalidade: ' + (presencial ? 'PRESENCIAL (gabinete)' : 'videoconferência'),
+      'Advogado(a): ' + p.nome + ' – OAB ' + p.oab,
+      'E-mail: ' + email + (p.telefone ? ' – Telefone: ' + p.telefone : ''),
+      'Processo: ' + p.processo,
+      'Assunto: ' + p.assunto,
+      '',
+      presencial ? 'Local: ' + LOCAL_FORUM : 'Link: ' + UNI_().linkVideo,
+    ].join('\n');
+    const ev = cal.createEvent(titulo, ini, fim, { description: desc, location: presencial ? LOCAL_FORUM : UNI_().linkVideo });
+    ev.setTag('email', email);
+    ev.setTag('processo', String(p.processo || ''));
+
+    // confirmação ao advogado por e-mail (falha no envio não desfaz o agendamento)
+    try {
+      const dia = Utilities.formatDate(ini, DESP.TZ, "EEEE, dd/MM/yyyy").replace(/^Monday/, 'segunda-feira').replace(/^Tuesday/, 'terça-feira').replace(/^Wednesday/, 'quarta-feira').replace(/^Thursday/, 'quinta-feira').replace(/^Friday/, 'sexta-feira');
+      const hora = Utilities.formatDate(ini, DESP.TZ, 'HH:mm') + ' às ' + Utilities.formatDate(fim, DESP.TZ, 'HH:mm');
+      MailApp.sendEmail({
+        to: email,
+        subject: 'Despacho confirmado – ' + Utilities.formatDate(ini, DESP.TZ, "dd/MM 'às' HH:mm") + ' – ' + UNI_().nomeCurto + '',
+        body: 'Prezado(a) Dr(a). ' + p.nome + ',\n\n' +
+          'Seu despacho com o Juízo da ' + UNI_().nomeCurto + ' está confirmado.\n\n' +
+          'Data: ' + dia + '\n' +
+          'Horário: ' + hora + ' (' + DESP.MINUTOS + ' minutos)\n' +
+          'Modalidade: ' + (presencial ? 'presencial' : 'videoconferência') + '\n' +
+          'Processo: ' + p.processo + '\n' +
+          'Assunto: ' + p.assunto + '\n\n' +
+          (presencial
+            ? 'O despacho é presencial, no gabinete do juiz. No horário marcado, compareça ao Fórum e procure a secretaria:\n' + LOCAL_FORUM + '\n\n'
+            : 'O despacho é por videoconferência. Entre na sala no horário marcado:\n' + UNI_().linkVideo + '\n\n') +
+          'Se não puder comparecer, avise a secretaria respondendo a este e-mail.\n\n' +
+          '' + UNI_().nome + ' – TJMG',
+        replyTo: UNI_().emailJuiz || agendaGabinete_(),
+        name: UNI_().nomeCurto,
+      });
+    } catch (err) { console.log('E-mail de confirmação não enviado: ' + err); }
+    return { ok: true, inicio: ini.toISOString(), fim: fim.toISOString(), link: UNI_().linkVideo, modalidade: presencial ? 'presencial' : 'video' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Pedido de prioridade feito pela área de despacho (fora da janela do dia 1º ao 9).
+ * Grava na aba "Pedidos de prioridade" da planilha do mural (o portal mostra no painel "OAB")
+ * e avisa o gabinete por e-mail. O advogado vê a confirmação na tela do portal.
+ */
+function priorizar_(p) {
+  const email = String(p.email || '').trim().toLowerCase();
+  if (!p.nome || !p.processo || !p.assunto) return { erro: 'Dados incompletos.' };
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Pedidos de prioridade');
+  if (!aba) {
+    aba = ss.insertSheet('Pedidos de prioridade');
+    aba.appendRow(['Recebido em', 'Advogado(a)', 'OAB', 'E-mail', 'Telefone', 'Processo', 'Motivo', 'Despacho marcado']);
+    aba.setFrozenRows(1);
+  }
+  const quando = p.despacho ? Utilities.formatDate(new Date(p.despacho), DESP.TZ, 'dd/MM/yyyy HH:mm') : 'não';
+  aba.appendRow([Utilities.formatDate(new Date(), DESP.TZ, 'dd/MM/yyyy HH:mm:ss'), p.nome, p.oab, email, p.telefone || '', p.processo, p.assunto, quando]);
+
+  MailApp.sendEmail({
+    to: UNI_().emailJuiz || agendaGabinete_(),
+    subject: 'Pedido de prioridade – ' + p.processo,
+    body: 'Pedido de prioridade recebido pelo portal da advocacia.\n\n' +
+      'Advogado(a): ' + p.nome + ' – OAB ' + p.oab + '\n' +
+      'E-mail: ' + email + (p.telefone ? ' – Telefone: ' + p.telefone : '') + '\n' +
+      'Processo: ' + p.processo + '\n' +
+      'Motivo: ' + p.assunto + '\n' +
+      'Despacho marcado: ' + quando + '\n',
+    replyTo: email,
+    name: 'Portal da advocacia',
+  });
+  return { ok: true };
+}
+
+/** Movimentação das prioridades da OAB pelo painel da equipe (só acrescenta linhas). */
+function tarefa_(p) {
+  if (!p.tarefa) return { erro: 'Processo não identificado.' };
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Tarefas OAB');
+  if (!aba) {
+    aba = ss.insertSheet('Tarefas OAB');
+    aba.appendRow(['Chave', 'Mês', 'Processo', 'Setor', 'Responsável', 'Situação', 'Alterado por', 'Alterado em']);
+    aba.setFrozenRows(1);
+    aba.getRange('A:B').setNumberFormat('@');
+  }
+  aba.appendRow([p.tarefa, p.mes || '', p.processo || '', p.setor || '', p.responsavel || '', p.situacao || 'pendente', p.por || '',
+    Utilities.formatDate(new Date(), DESP.TZ, 'dd/MM/yyyy HH:mm:ss')]);
+  return { ok: true };
+}
+
+/** NÚMEROS DO TJMG (painel "Estatísticas da 1ª Instância", comarca), um registro por mês. */
+const NUM_COLS = ['Mês', 'Casos novos', 'Julgados', 'Baixados', 'Pendentes', 'Suspensos e arq. prov.', 'Pendentes líquidos', 'Conclusos p/ decisão', 'Conclusos p/ julgamento', 'Coletado em'];
+const NUM_CHAVES = ['casosNovos', 'julgados', 'baixados', 'pendentes', 'suspensos', 'pendentesLiquidos', 'conclusosDecisao', 'conclusosJulgamento'];
+
+function abaNumeros_() {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Números TJMG');
+  if (!aba) {
+    aba = ss.insertSheet('Números TJMG');
+    aba.appendRow(NUM_COLS);
+    aba.setFrozenRows(1);
+    aba.getRange('A:A').setNumberFormat('@');
+  }
+  return aba;
+}
+
+/** Grava (ou atualiza) os números de um mês. p.mes = 'aaaa-mm'. */
+function numeros_(p) {
+  const mes = String(p.mes || '');
+  if (!/^\d{4}-\d{2}$/.test(mes)) return { erro: 'Mês inválido.' };
+  const vals = NUM_CHAVES.map(function (k) { const n = Number(p[k]); return isFinite(n) ? n : ''; });
+  if (vals.some(function (x) { return x === ''; })) return { erro: 'Faltam números.' };
+  const aba = abaNumeros_();
+  const linha = [mes].concat(vals, [Utilities.formatDate(new Date(), DESP.TZ, 'dd/MM/yyyy HH:mm')]);
+  const meses = aba.getLastRow() > 1 ? aba.getRange(2, 1, aba.getLastRow() - 1, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+  const i = meses.indexOf(mes);
+  if (i >= 0) aba.getRange(i + 2, 1, 1, linha.length).setValues([linha]);
+  else aba.appendRow(linha);
+  const n = aba.getLastRow() - 1;
+  if (n > 1) aba.getRange(2, 1, n, NUM_COLS.length).sort(1);
+  return { ok: true, mes: mes, atualizado: i >= 0 };
+}
+
+/* =====================================================================
+ * COMPROMISSOS INSTITUCIONAIS, AVISOS DA EQUIPE E ASSINATURAS (portal)
+ * ===================================================================== */
+const COMP_COLS = ['ID', 'Tipo', 'Título', 'Data', 'Início', 'Fim', 'Local/link', 'Providência', 'Processo', 'Registrado por', 'Registrado em', 'Situação', 'Evento', 'Alterado por', 'Alterado em', 'E-mail'];
+const COMP_TIPOS = { turma: 'Sessão da Turma Recursal', despacho: 'Despacho por telefone', visita: 'Visita', externo: 'Compromisso externo', reuniao: 'Reunião', outro: 'Compromisso' };
+
+function planilhaMural_() {
+  const id = PropertiesService.getScriptProperties().getProperty('PLANILHA_ID');
+  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+}
+function agoraTxt_() { return Utilities.formatDate(new Date(), DESP.TZ, 'dd/MM/yyyy HH:mm'); }
+
+function abaCompromissos_() {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Compromissos');
+  if (!aba) {
+    aba = ss.insertSheet('Compromissos');
+    aba.appendRow(COMP_COLS);
+    aba.setFrozenRows(1);
+    aba.getRange('A:F').setNumberFormat('@');
+    aba.getRange(1, 1, 1, COMP_COLS.length).setFontWeight('bold');
+  }
+  return aba;
+}
+
+/** Agenda onde entram os compromissos com horário: a do gabinete; se não puder escrever nela, a de despachos. */
+/** Agenda própria dos compromissos institucionais (criada na 1ª vez, na conta do juiz). */
+function calCompromissos_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('COMPROMISSOS_AGENDA');
+  if (id) { const c = CalendarApp.getCalendarById(id); if (c) return c; }
+  const c = CalendarApp.createCalendar('Compromissos institucionais', { timeZone: DESP.TZ, color: CalendarApp.Color.PURPLE });
+  props.setProperty('COMPROMISSOS_AGENDA', c.getId());
+  return c;
+}
+function agendaCompromisso_(evRef) {
+  if (evRef && evRef.indexOf('c:') === 0) return calCompromissos_();
+  if (evRef && evRef.indexOf('d:') === 0) return calDespachos_();
+  if (evRef && evRef.indexOf('g:') === 0) return CalendarApp.getCalendarById(agendaGabinete_());
+  return null;
+}
+function apagarEvento_(evRef) {
+  if (!evRef) return;
+  try {
+    const cal = agendaCompromisso_(evRef);
+    const ev = cal && cal.getEventById(evRef.slice(2));
+    if (ev) ev.deleteEvent();
+  } catch (err) { /* evento já apagado */ }
+}
+/** Cria ou atualiza o evento; devolve a referência ('g:id' ou 'd:id'). */
+function sincronizarEvento_(c, evRef) {
+  if (!c.inicio || c.situacao === 'cancelado') { apagarEvento_(evRef); return ''; }
+  const ini = Utilities.parseDate(c.data + ' ' + c.inicio, DESP.TZ, 'yyyy-MM-dd HH:mm');
+  const fim = c.fim ? Utilities.parseDate(c.data + ' ' + c.fim, DESP.TZ, 'yyyy-MM-dd HH:mm')
+    : new Date(ini.getTime() + (c.tipo === 'despacho' ? DESP.MINUTOS : 60) * 60000);
+  const titulo = (COMP_TIPOS[c.tipo] || 'Compromisso') + ' – ' + c.titulo;
+  const desc = [
+    c.providencia ? 'Providência: ' + c.providencia : '',
+    c.processo ? 'Processo: ' + c.processo : '',
+    c.local ? (c.tipo === 'despacho' ? 'Telefone: ' : 'Local: ') + c.local : '',
+    'Registrado no portal por ' + (c.por || '—') + '.',
+  ].filter(String).join('\n');
+  if (evRef) {
+    try {
+      const ev = agendaCompromisso_(evRef).getEventById(evRef.slice(2));
+      if (ev) {
+        ev.setTitle(titulo); ev.setTime(ini, fim); ev.setDescription(desc); ev.setLocation(c.local || '');
+        return evRef;
+      }
+    } catch (err) { /* recria abaixo */ }
+  }
+  try {
+    const gab = CalendarApp.getCalendarById(agendaGabinete_());
+    const ev = gab.createEvent(titulo, ini, fim, { description: desc, location: c.local || '' });
+    ev.addPopupReminder(60);
+    return 'g:' + ev.getId();
+  } catch (err) {
+    const ev = calCompromissos_().createEvent(titulo, ini, fim, { description: desc, location: c.local || '' });
+    ev.addPopupReminder(60);
+    return 'c:' + ev.getId();
+  }
+}
+
+/** p.op: criar | editar | situacao. */
+function compromisso_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let agenda = '';
+  try {
+    const aba = abaCompromissos_();
+    const n = aba.getLastRow() - 1;
+    const dados = n > 0 ? aba.getRange(2, 1, n, COMP_COLS.length).getDisplayValues() : [];
+    const campos = ['tipo', 'titulo', 'data', 'inicio', 'fim', 'local', 'providencia', 'processo'];
+    if (p.op === 'criar') {
+      const c = { situacao: 'aberto', por: p.por };
+      campos.forEach(function (k) { c[k] = String(p[k] || ''); });
+      if (!c.titulo || !/^\d{4}-\d{2}-\d{2}$/.test(c.data)) return { erro: 'Dados incompletos.' };
+      const id = Utilities.getUuid().slice(0, 8);
+      const ev = sincronizarEvento_(c, '');
+      agenda = ev ? (ev.indexOf('g:') === 0 ? 'gabinete' : 'compromissos') : '';
+      aba.appendRow([id, c.tipo, c.titulo, c.data, c.inicio, c.fim, c.local, c.providencia, c.processo, p.por || '', agoraTxt_(), 'aberto', ev, '', '', String(p.email || '')]);
+    } else {
+      const i = dados.findIndex(function (r) { return r[0] === p.id; });
+      if (i < 0) return { erro: 'Compromisso não encontrado.' };
+      const r = dados[i];
+      const c = { tipo: r[1], titulo: r[2], data: r[3], inicio: r[4], fim: r[5], local: r[6], providencia: r[7], processo: r[8], por: r[9], situacao: r[11] || 'aberto' };
+      if (p.op === 'editar') campos.forEach(function (k) { c[k] = String(p[k] || ''); });
+      if (p.op === 'situacao') c.situacao = String(p.situacao || 'aberto');
+      // cumprido mantém o evento (fica no histórico da agenda); cancelado apaga
+      const ev = c.situacao === 'concluido' && p.op === 'situacao' ? r[12] : sincronizarEvento_(c, r[12]);
+      agenda = ev ? (ev.indexOf('g:') === 0 ? 'gabinete' : 'despachos') : '';
+      aba.getRange(i + 2, 2, 1, 14).setValues([[c.tipo, c.titulo, c.data, c.inicio, c.fim, c.local, c.providencia, c.processo, r[9], r[10], c.situacao, ev, p.por || '', agoraTxt_()]]);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  try { copiarPauta(); } catch (err) { /* a cópia de 15 em 15 min resolve */ }
+  return { ok: true, agenda: agenda };
+}
+
+/* ------------------------------- avisos ------------------------------- */
+const AVISO_EXTRA = ['Categoria', 'Válido até', 'Enviado por', 'Situação', 'ID', 'E-mail do autor', 'Decisão'];
+
+function abaAvisos_() {
+  const aba = planilhaMural_().getSheetByName('Avisos');
+  if (String(aba.getRange(1, 5).getValue()) !== AVISO_EXTRA[0]) {
+    aba.getRange(1, 5, 1, AVISO_EXTRA.length).setValues([AVISO_EXTRA]).setFontWeight('bold');
+  }
+  return aba;
+}
+function dataBr_(ymd) { return ymd ? ymd.split('-').reverse().join('/') : ''; }
+
+/** p.op: enviar | editar | publicar | recusar | cumprido | retirar */
+function aviso_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const aba = abaAvisos_();
+    if (p.op === 'enviar') {
+      if (!p.titulo) return { erro: 'Falta o título.' };
+      const pub = p.publicar === true;
+      aba.appendRow([Utilities.formatDate(new Date(), DESP.TZ, 'dd/MM/yyyy'), p.titulo, p.texto || '', pub ? 'SIM' : 'NÃO',
+        p.categoria || '', dataBr_(p.validade || ''), p.por || '', pub ? 'publicado' : 'pendente', Utilities.getUuid().slice(0, 8), String(p.email || ''), '']);
+      if (!pub) {
+        try {
+          MailApp.sendEmail({
+            to: UNI_().emailJuiz,
+            subject: 'Aviso para validar – ' + p.titulo,
+            body: (p.por || 'Alguém da equipe') + ' enviou um aviso para o painel do portal.\n\n' + p.titulo + '\n' + (p.texto || '') +
+              '\n\nPara publicar ou recusar: ' + UNI_().portal + '/magistrado',
+            name: 'Portal da Vara',
+          });
+        } catch (err) { /* sem e-mail, o aviso continua na área do magistrado */ }
+      }
+      return { ok: true };
+    }
+    const n = aba.getLastRow() - 1;
+    const ids = n > 0 ? aba.getRange(2, 9, n, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+    let linha = -1;
+    const m = String(p.id || '').match(/^linha-(\d+)$/);
+    if (m) linha = Number(m[1]);
+    else { const i = ids.indexOf(p.id); if (i >= 0) linha = i + 2; }
+    if (linha < 2 || linha > aba.getLastRow()) return { erro: 'Aviso não encontrado.' };
+    if (!aba.getRange(linha, 9).getValue()) aba.getRange(linha, 9).setValue(Utilities.getUuid().slice(0, 8));
+    if (p.op === 'editar' || p.op === 'publicar') {
+      if (p.titulo) aba.getRange(linha, 2, 1, 2).setValues([[p.titulo, p.texto || '']]);
+      if (p.titulo) aba.getRange(linha, 5, 1, 2).setValues([[p.categoria || '', dataBr_(p.validade || '')]]);
+    }
+    const sit = { publicar: 'publicado', recusar: 'recusado', cumprido: 'cumprido', retirar: 'retirado' }[p.op];
+    if (sit) {
+      aba.getRange(linha, 4).setValue(sit === 'publicado' ? 'SIM' : 'NÃO');
+      aba.getRange(linha, 8).setValue(sit);
+      aba.getRange(linha, 11).setValue((p.op === 'recusar' && p.motivo ? p.motivo + ' – ' : '') + (p.por || '') + ', ' + agoraTxt_());
+      if (sit === 'publicado') aba.getRange(linha, 1).setValue(Utilities.formatDate(new Date(), DESP.TZ, 'dd/MM/yyyy'));
+    }
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------------------------- assinaturas ---------------------------- */
+/** Marca como assinado e move a linha de "Pendentes" para "Assinados" (mesmo efeito da caixa de seleção). */
+function assinado_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = planilhaMural_();
+    const pend = ss.getSheetByName('Pendentes');
+    const assin = ss.getSheetByName('Assinados');
+    const n = pend.getLastRow() - 1;
+    if (n < 1) return { erro: 'A fila está vazia.' };
+    const vis = pend.getRange(2, 1, n, 9).getDisplayValues();
+    const proc = String(p.processo || '').trim(), ato = String(p.ato || '').trim(), rec = String(p.recebido || '').trim();
+    let i = vis.findIndex(function (r) { return r[3].trim() === proc && r[4].trim() === ato && r[0].trim() === rec; });
+    if (i < 0) {
+      const iguais = vis.map(function (r, k) { return r[3].trim() === proc && r[4].trim() === ato ? k : -1; }).filter(function (k) { return k >= 0; });
+      if (iguais.length === 1) i = iguais[0];
+    }
+    if (i < 0) return { erro: 'Pedido não encontrado (talvez já assinado).' };
+    const r = pend.getRange(i + 2, 1, 1, 9).getValues()[0];
+    assin.insertRowBefore(2);
+    const linha = assin.getRange(2, 1, 1, 9);
+    linha.setFontWeight('normal').setBackground(null).setFontColor('#000000');
+    linha.setValues([[r[0], r[1], r[2], r[3], r[4], r[5], r[6], new Date(), false]]);
+    assin.getRange(2, 9).insertCheckboxes();
+    pend.deleteRow(i + 2);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+
+/* =====================================================================
+ * PROVIDÊNCIAS — o juiz pede, o colaborador movimenta, o juiz confere.
+ * Aba "Providências" (situação atual) + "Providências – histórico" (cada movimento).
+ * ===================================================================== */
+const PROV_COLS = ['ID', 'Criada em', 'Pedida por', 'Para', 'Processo', 'Origem', 'Providência', 'Prazo', 'Urgente', 'Situação', 'Última observação', 'Alterado por', 'Alterado em'];
+const PROV_HIST_COLS = ['ID', 'Quando', 'Quem', 'Situação', 'Observação'];
+const PROV_SIT = ['pendente', 'andamento', 'cumprida', 'ajuste', 'finalizada', 'cancelada'];
+
+function abaProv_(nome, cols) {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName(nome);
+  if (!aba) {
+    aba = ss.insertSheet(nome);
+    aba.appendRow(cols);
+    aba.setFrozenRows(1);
+    aba.getRange(1, 1, 1, cols.length).setFontWeight('bold');
+    aba.getRange('A:B').setNumberFormat('@');
+    if (nome === 'Providências') aba.getRange('H:H').setNumberFormat('@');
+  }
+  return aba;
+}
+
+/** E-mails cadastrados na aba Acessos para um nome (pode haver mais de um). */
+function emailsDe_(nome) {
+  const aba = planilhaMural_().getSheetByName('Acessos');
+  const n = aba.getLastRow() - 1;
+  if (n < 1) return [];
+  return aba.getRange(2, 1, n, 2).getDisplayValues()
+    .filter(function (r) { return r[1].trim() === String(nome).trim() && r[0].indexOf('@') > 0; })
+    .map(function (r) { return r[0].trim(); });
+}
+
+function avisarProv_(para, assunto, corpo) {
+  const emails = emailsDe_(para);
+  if (!emails.length) return 0;
+  try {
+    MailApp.sendEmail({
+      to: emails.join(','),
+      subject: assunto,
+      body: corpo + '\n\nPara ver e movimentar: ' + UNI_().portal + '/providencias',
+      name: 'Portal da Vara',
+    });
+    return emails.length;
+  } catch (err) { return 0; }
+}
+
+/** p.op: criar | situacao | editar */
+function providencia_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const aba = abaProv_('Providências', PROV_COLS);
+    const hist = abaProv_('Providências – histórico', PROV_HIST_COLS);
+    const agora = agoraTxt_();
+    if (p.op === 'criar') {
+      if (!p.para || !p.descricao) return { erro: 'Dados incompletos.' };
+      const id = Utilities.getUuid().slice(0, 8);
+      aba.appendRow([id, agora, p.por || '', p.para, p.processo || '', p.origem || '', p.descricao, p.prazo || '', p.urgente ? 'SIM' : 'NÃO', 'pendente', '', '', '']);
+      hist.appendRow([id, agora, p.por || '', 'pendente', 'Pedido criado']);
+      const avisado = avisarProv_(p.para,
+        (p.urgente ? 'URGENTE – ' : '') + 'Providência pedida por ' + (p.por || 'o juiz') + (p.processo ? ' – ' + p.processo : ''),
+        (p.por || 'O juiz') + ' pediu uma providência a você pelo portal.\n\n' + p.descricao +
+        (p.processo ? '\nProcesso: ' + p.processo : '') +
+        (p.prazo ? '\nPrazo: ' + dataBr_(p.prazo) : '') +
+        (p.origem ? '\nOrigem: ' + p.origem : ''));
+      return { ok: true, avisado: avisado };
+    }
+    if (p.op === 'situacao') {
+      const sit = String(p.situacao || '');
+      if (PROV_SIT.indexOf(sit) < 0) return { erro: 'Situação inválida.' };
+      const n = aba.getLastRow() - 1;
+      const ids = n > 0 ? aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+      const i = ids.indexOf(p.id);
+      if (i < 0) return { erro: 'Providência não encontrada.' };
+      const linha = i + 2;
+      aba.getRange(linha, 10).setValue(sit);
+      if (p.nota) aba.getRange(linha, 11).setValue(p.nota);
+      aba.getRange(linha, 12, 1, 2).setValues([[p.por || '', agora]]);
+      hist.appendRow([p.id, agora, p.por || '', sit, p.nota || '']);
+      if (sit === 'ajuste') {
+        const r = aba.getRange(linha, 1, 1, 7).getDisplayValues()[0];
+        avisarProv_(r[3], 'Providência reaberta para ajuste' + (r[4] ? ' – ' + r[4] : ''),
+          (p.por || 'O juiz') + ' reabriu uma providência para ajuste.\n\nProvidência: ' + r[6] + '\nAjuste pedido: ' + (p.nota || ''));
+      }
+      return { ok: true };
+    }
+    if (p.op === 'editar') {
+      const n = aba.getLastRow() - 1;
+      const ids = n > 0 ? aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+      const i = ids.indexOf(p.id);
+      if (i < 0) return { erro: 'Providência não encontrada.' };
+      const linha = i + 2;
+      if (!p.para || !p.descricao) return { erro: 'Dados incompletos.' };
+      aba.getRange(linha, 4, 1, 6).setValues([[p.para, p.processo || '', p.origem || '', p.descricao, p.prazo || '', p.urgente ? 'SIM' : 'NÃO']]);
+      aba.getRange(linha, 12, 1, 2).setValues([[p.por || '', agora]]);
+      hist.appendRow([p.id, agora, p.por || '', 'editada', p.nota || '']);
+      const corpo = 'Uma providência do portal foi alterada (' + (p.nota || '') + ').\n\n' + p.descricao +
+        (p.processo ? '\nProcesso: ' + p.processo : '') + (p.prazo ? '\nPrazo: ' + dataBr_(p.prazo) : '');
+      const avisado = avisarProv_(p.para, (p.urgente ? 'URGENTE – ' : '') + 'Providência alterada' + (p.processo ? ' – ' + p.processo : ''), corpo);
+      if (p.anterior && p.anterior !== p.para) {
+        avisarProv_(p.anterior, 'Providência transferida' + (p.processo ? ' – ' + p.processo : ''),
+          'Uma providência que estava com você foi transferida para ' + p.para + '. Não é mais preciso cumpri-la.\n\n' + p.descricao);
+      }
+      return { ok: true, avisado: avisado };
+    }
+    return { erro: 'Operação inválida.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+
+
+
+/* ---------------- DESPACHOS: listar e cancelar (portal) ---------------- */
+function listaDespachos_(p) {
+  const email = String(p.email || '').trim().toLowerCase();
+  const evs = calDespachos_().getEvents(new Date(Date.now() - 3600000), new Date(Date.now() + 60 * 86400000));
+  return {
+    despachos: evs
+      .filter(function (e) { return !email || (e.getTag('email') || '') === email; })
+      .map(function (e) {
+        return {
+          id: e.getId(), titulo: e.getTitle(), inicio: e.getStartTime().toISOString(), fim: e.getEndTime().toISOString(),
+          email: e.getTag('email') || '', processo: e.getTag('processo') || '', descricao: e.getDescription() || '',
+        };
+      }),
+  };
+}
+
+/** p.id; p.email (quando é o próprio advogado); p.por; p.motivo. */
+function cancelarDespacho_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ev = calDespachos_().getEventById(String(p.id || ''));
+    if (!ev) return { erro: 'Despacho não encontrado (talvez já cancelado).' };
+    const dono = ev.getTag('email') || '';
+    const email = String(p.email || '').trim().toLowerCase();
+    if (email && dono !== email) return { erro: 'Este despacho não é seu.' };
+    const quando = Utilities.formatDate(ev.getStartTime(), DESP.TZ, "dd/MM/yyyy 'às' HH:mm");
+    const titulo = ev.getTitle();
+    ev.deleteEvent();
+    const ss = planilhaMural_();
+    let aba = ss.getSheetByName('Despachos cancelados');
+    if (!aba) {
+      aba = ss.insertSheet('Despachos cancelados');
+      aba.appendRow(['Cancelado em', 'Despacho', 'Data marcada', 'E-mail do advogado', 'Cancelado por', 'Motivo']);
+      aba.setFrozenRows(1);
+    }
+    aba.appendRow([agoraTxt_(), titulo, quando, dono, p.por || (email ? 'o próprio advogado' : ''), p.motivo || '']);
+    if (!email && dono) {
+      try {
+        MailApp.sendEmail({
+          to: dono,
+          subject: 'Despacho cancelado – ' + UNI_().nomeCurto + '',
+          body: 'O despacho marcado para ' + quando + ' (' + titulo + ') foi cancelado pelo Juízo.' +
+            (p.motivo ? '\n\nMotivo: ' + p.motivo : '') +
+            '\n\nSe ainda precisar, agende outro horário pelo portal: ' + UNI_().portal + '/oab',
+          name: UNI_().nomeCurto,
+        });
+      } catch (err) { /* sem e-mail, o cancelamento vale do mesmo jeito */ }
+    }
+    try { copiarPauta(); } catch (err) { /* a cópia de 15 em 15 min resolve */ }
+    return { ok: true, quando: quando };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------------- REAÇÕES AOS AVISOS ---------------- */
+/** Liga/desliga a reação (p.aviso, p.emoji, p.nome, p.email). Avisos antigos sem ID ganham um agora. */
+function reagir_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = planilhaMural_();
+    let id = String(p.aviso || '');
+    const m = id.match(/^linha-(\d+)$/);
+    if (m) {
+      const av = ss.getSheetByName('Avisos');
+      const cel = av.getRange(Number(m[1]), 9);
+      if (!cel.getValue()) cel.setValue(Utilities.getUuid().slice(0, 8));
+      id = String(cel.getValue());
+    }
+    if (!id || ['coracao', 'aplausos', 'joia', 'surpresa'].indexOf(p.emoji) < 0) return { erro: 'Reação inválida.' };
+    let aba = ss.getSheetByName('Reações avisos');
+    if (!aba) {
+      aba = ss.insertSheet('Reações avisos');
+      aba.appendRow(['Aviso (ID)', 'Reação', 'Nome', 'E-mail', 'Quando']);
+      aba.setFrozenRows(1);
+      aba.getRange('A:A').setNumberFormat('@');
+    }
+    const email = String(p.email || '').toLowerCase();
+    const n = aba.getLastRow() - 1;
+    const d = n > 0 ? aba.getRange(2, 1, n, 4).getDisplayValues() : [];
+    const i = d.findIndex(function (r) { return r[0] === id && r[1] === p.emoji && r[3].toLowerCase() === email; });
+    if (i >= 0) aba.deleteRow(i + 2);
+    else aba.appendRow([id, p.emoji, p.nome || '', email, agoraTxt_()]);
+    return { ok: true, id: id };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ====================== Preparo de audiências ====================== */
+const PREP_COLS = ['ID', 'Data', 'Audiência', 'Processo', 'Responsável', 'E-mail do responsável', 'Situação', 'Itens', 'Participantes', 'Observações', 'Atualizado em', 'Atualizado por'];
+
+function abaPreparo_() {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Preparo audiências');
+  if (!aba) {
+    aba = ss.insertSheet('Preparo audiências');
+    aba.appendRow(PREP_COLS);
+    aba.setFrozenRows(1);
+    aba.getRange(1, 1, 1, PREP_COLS.length).setFontWeight('bold');
+    aba.getRange('A:B').setNumberFormat('@');
+  }
+  return aba;
+}
+
+function histPreparo_(id, por, acao) {
+  const ss = planilhaMural_();
+  let h = ss.getSheetByName('Preparo – histórico');
+  if (!h) {
+    h = ss.insertSheet('Preparo – histórico');
+    h.appendRow(['ID', 'Quando', 'Por', 'O que mudou']);
+    h.setFrozenRows(1);
+    h.getRange('A:A').setNumberFormat('@');
+  }
+  h.appendRow([id, agoraTxt_(), por, acao]);
+}
+
+/** p.op: assumir | liberar | salvar */
+function preparo_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const aba = abaPreparo_();
+    const id = String(p.id || '');
+    if (!id) return { erro: 'Audiência não identificada.' };
+    const n = aba.getLastRow() - 1;
+    const ids = n > 0 ? aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+    let linha = ids.indexOf(id) + 2;
+    if (linha < 2) {
+      aba.appendRow([id, p.data || '', p.titulo || '', p.processo || '', '', '', 'pendente', '{}', '[]', '', '', '']);
+      linha = aba.getLastRow();
+    }
+    const r = aba.getRange(linha, 1, 1, PREP_COLS.length).getValues()[0];
+    if (p.op === 'assumir') {
+      if (r[4] && r[4] !== p.por && !p.forcar) return { erro: 'Esta conferência já está com ' + r[4] + '.' };
+      r[4] = p.por; r[5] = p.email || '';
+      if (r[6] === 'pendente') r[6] = 'conferencia';
+      histPreparo_(id, p.por, 'Assumiu a conferência');
+    } else if (p.op === 'liberar') {
+      histPreparo_(id, p.por, 'Deixou a conferência (era de ' + (r[4] || 'ninguém') + ')');
+      r[4] = ''; r[5] = '';
+    } else if (p.op === 'salvar') {
+      const antes = r[6];
+      r[6] = p.situacao || r[6];
+      r[7] = JSON.stringify(p.itens || {});
+      r[8] = JSON.stringify(p.participantes || []);
+      r[9] = p.obs || '';
+      if (!r[4]) { r[4] = p.por; r[5] = p.email || ''; }
+      const sit = { pendente: 'Pendente', conferencia: 'Em conferência', pronta: 'Pronta', risco: 'Risco de redesignação' };
+      histPreparo_(id, p.por, antes !== r[6] ? 'Situação: ' + (sit[r[6]] || r[6]) + (p.obs ? ' · ' + p.obs : '') : 'Checklist atualizado');
+    } else {
+      return { erro: 'Operação inválida.' };
+    }
+    if (p.data) r[1] = p.data;
+    if (p.titulo) r[2] = p.titulo;
+    if (p.processo) r[3] = p.processo;
+    r[10] = agoraTxt_(); r[11] = p.por;
+    aba.getRange(linha, 1, 1, PREP_COLS.length).setValues([r]);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Todo dia de manhã: avisa a chefia das audiências dos próximos 7 dias que não estão prontas. */
+function alertaPreparo() {
+  const ss = planilhaMural_();
+  const pauta = ss.getSheetByName('Pauta');
+  if (!pauta || pauta.getLastRow() < 2) return;
+  const agora = new Date();
+  const limite = new Date(agora.getTime() + 7 * 86400000);
+  const prep = {};
+  const ap = ss.getSheetByName('Preparo audiências');
+  if (ap && ap.getLastRow() > 1) {
+    ap.getRange(2, 1, ap.getLastRow() - 1, 7).getDisplayValues().forEach(function (r) { prep[r[0]] = { resp: r[4], sit: r[6] }; });
+  }
+  const linhas = [];
+  pauta.getRange(2, 1, pauta.getLastRow() - 1, 5).getDisplayValues().forEach(function (r) {
+    if (!r[0] || /^sim$/i.test(r[2])) return;
+    const ini = new Date(r[0]);
+    if (isNaN(ini) || ini < agora || ini > limite) return;
+    const t = r[3].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (/^despacho/.test(t) || /reuni|encontro|palestra|visita|curso|sessao|turma recursal|compromisso externo/.test(t)) return;
+    if (!/crim|anpp|custodia|juri|penal|infrac|viol|civ|famil|concilia|cejusc|inventario|alimentos|audien|aij|oitiva|instrucao|justificacao/.test(t)) return;
+    const id = (r[4] || '') + r[0];
+    const p = prep[id] || { resp: '', sit: 'pendente' };
+    if (p.sit === 'pronta') return;
+    const sit = { pendente: 'sem conferência', conferencia: 'em conferência', risco: 'RISCO DE REDESIGNAÇÃO' }[p.sit] || p.sit;
+    linhas.push('• ' + Utilities.formatDate(ini, DESP.TZ, 'dd/MM HH:mm') + ' – ' + r[3] + ' – ' + sit + (p.resp ? ' (' + p.resp + ')' : ' (sem responsável)'));
+  });
+  if (!linhas.length) return;
+  const acessos = ss.getSheetByName('Acessos');
+  const dest = acessos.getRange(2, 1, acessos.getLastRow() - 1, 3).getDisplayValues()
+    .filter(function (r) { return r[0].indexOf('@') > 0 && /chefe/i.test(r[2]); })
+    .map(function (r) { return r[0].trim(); });
+  if (!dest.length) return;
+  MailApp.sendEmail({
+    to: dest.join(','),
+    subject: 'Audiências dos próximos 7 dias que ainda não estão prontas (' + linhas.length + ')',
+    body: 'Estas audiências ainda não foram marcadas como prontas no portal:\n\n' + linhas.join('\n') +
+      '\n\nPara conferir: ' + UNI_().portal + '/pauta/preparo',
+    name: 'Portal da Vara',
+  });
+}
+
+function instalarAlertaPreparo() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'alertaPreparo') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('alertaPreparo').timeBased().everyDays(1).atHour(7).inTimezone(DESP.TZ).create();
+}
+
+/* ====================== Fotos da comarca ====================== */
+const FOTO_COLS = ['ID', 'Enviada em', 'Enviada por', 'E-mail', 'Legenda', 'Arquivo', 'Situação', 'Decidido por', 'Decidido em'];
+
+function pastaFotos_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('PASTA_FOTOS');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (err) { /* pasta apagada: cria outra */ } }
+  const p = DriveApp.createFolder('Fotos da Comarca');
+  props.setProperty('PASTA_FOTOS', p.getId());
+  return p;
+}
+
+function abaFotos_() {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Fotos');
+  if (!aba) {
+    aba = ss.insertSheet('Fotos');
+    aba.appendRow(FOTO_COLS);
+    aba.setFrozenRows(1);
+    aba.getRange(1, 1, 1, FOTO_COLS.length).setFontWeight('bold');
+    aba.getRange('A:A').setNumberFormat('@');
+  }
+  return aba;
+}
+
+/** p.op: enviar | aprovar | recusar | remover */
+function foto_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const aba = abaFotos_();
+    if (p.op === 'enviar') {
+      if (!p.base64) return { erro: 'Foto não recebida.' };
+      const bytes = Utilities.base64Decode(p.base64);
+      if (bytes.length > 3 * 1024 * 1024) return { erro: 'Foto grande demais.' };
+      const id = Utilities.getUuid().slice(0, 8);
+      const blob = Utilities.newBlob(bytes, p.tipo || 'image/jpeg', 'foto-' + id + '.jpg');
+      const arq = pastaFotos_().createFile(blob);
+      arq.setDescription((p.legenda || '') + ' — enviada por ' + (p.por || ''));
+      arq.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      const sit = p.publicar ? 'publicada' : 'pendente';
+      aba.appendRow([id, agoraTxt_(), p.por || '', p.email || '', p.legenda || '', arq.getId(), sit, p.publicar ? p.por : '', p.publicar ? agoraTxt_() : '']);
+      if (!p.publicar) {
+        try {
+          MailApp.sendEmail({
+            to: Session.getEffectiveUser().getEmail(),
+            subject: 'Foto nova para o quadro do portal',
+            body: (p.por || 'Alguém da equipe') + ' enviou uma foto' + (p.legenda ? ' ("' + p.legenda + '")' : '') +
+              '.\n\nPara aprovar: ' + UNI_().portal + '/magistrado#fotos',
+            name: 'Portal da Vara',
+          });
+        } catch (err) { /* segue sem e-mail */ }
+      }
+      return { ok: true, id: id, situacao: sit };
+    }
+    const n = aba.getLastRow() - 1;
+    const ids = n > 0 ? aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+    const i = ids.indexOf(String(p.id || ''));
+    if (i < 0) return { erro: 'Foto não encontrada.' };
+    const linha = i + 2;
+    const sit = { aprovar: 'publicada', recusar: 'recusada', remover: 'removida' }[p.op];
+    if (!sit) return { erro: 'Operação inválida.' };
+    aba.getRange(linha, 7, 1, 3).setValues([[sit, p.por || '', agoraTxt_()]]);
+    if (sit !== 'publicada') {
+      try { DriveApp.getFileById(aba.getRange(linha, 6).getDisplayValue()).setTrashed(true); } catch (err) { /* já apagada */ }
+    }
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Rode uma vez no editor para autorizar o acesso ao Drive e criar a pasta. */
+function autorizarFotos() {
+  Logger.log('RESULTADO>>' + pastaFotos_().getUrl() + '<<FIM');
+}
+
+/** Fotos colocadas direto na pasta do Drive (sem passar pelo portal) também entram no quadro. */
+function fotosPasta_() {
+  const out = [];
+  const it = pastaFotos_().getFiles();
+  while (it.hasNext() && out.length < 200) {
+    const f = it.next();
+    if (!/^image\//.test(f.getMimeType())) continue;
+    try {
+      if (f.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (err) { /* sem permissão para compartilhar */ }
+    out.push({ id: f.getId(), nome: f.getName().replace(/\.[^.]+$/, ''), desc: f.getDescription() || '', em: Utilities.formatDate(f.getDateCreated(), DESP.TZ, 'dd/MM/yyyy HH:mm') });
+  }
+  return { fotos: out };
+}
+
+
+
+
+
+/* Cria a aba "Advogados": só estes e-mails indicam prioridades */
+function criarAbaAdvogados() {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Advogados');
+  const criada = !aba;
+  if (!aba) {
+    aba = ss.insertSheet('Advogados');
+    aba.getRange(1, 1, 1, 4).setValues([['E-mail (conta Google)', 'Nome', 'OAB', 'Incluído em']]).setFontWeight('bold');
+    aba.setFrozenRows(1);
+    aba.setColumnWidth(1, 300); aba.setColumnWidth(2, 260); aba.setColumnWidth(3, 120); aba.setColumnWidth(4, 120);
+  }
+  Logger.log('RESULTADO>>' + JSON.stringify({ criada: criada, linhas: aba.getLastRow() - 1, url: ss.getUrl() + '#gid=' + aba.getSheetId() }) + '<<FIM');
+}
+
+
+
+/* ------------------------ dias sem despacho presencial ------------------------ */
+
+function abaSemPresencial_() {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Sem presencial');
+  if (!aba) {
+    aba = ss.insertSheet('Sem presencial');
+    aba.getRange(1, 1, 1, 4).setValues([['Data (aaaa-mm-dd)', 'Motivo', 'Incluído por', 'Em']]).setFontWeight('bold');
+    aba.setFrozenRows(1);
+    aba.getRange('A:A').setNumberFormat('@');
+  }
+  return aba;
+}
+
+/** Datas (aaaa-mm-dd) em que o despacho é só por videoconferência. */
+function diasSemPresencial_() {
+  const aba = abaSemPresencial_();
+  if (aba.getLastRow() < 2) return [];
+  return aba.getRange(2, 1, aba.getLastRow() - 1, 1).getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s); });
+}
+
+/** op: incluir | remover. Com p.ate (aaaa-mm-dd), inclui todos os dias úteis do período. */
+function semPresencial_(p) {
+  const data = String(p.data || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return { erro: 'Data inválida.' };
+  const ate = String(p.ate || '').trim();
+  if (p.op !== 'remover' && /^\d{4}-\d{2}-\d{2}$/.test(ate) && ate > data) {
+    const d0 = new Date(data + 'T12:00:00Z'), d1 = new Date(ate + 'T12:00:00Z');
+    let n = 0;
+    for (let d = d0; d <= d1 && n < 120; d = new Date(d.getTime() + 86400000), n++) {
+      const dow = d.getUTCDay();
+      if (dow === 0 || dow === 6) continue;
+      semPresencial_({ op: 'incluir', data: d.toISOString().slice(0, 10), motivo: p.motivo, por: p.por });
+    }
+    return { ok: true };
+  }
+  const aba = abaSemPresencial_();
+  const n = Math.max(aba.getLastRow() - 1, 0);
+  const vals = n ? aba.getRange(2, 1, n, 1).getDisplayValues() : [];
+  const idx = vals.findIndex(function (r) { return String(r[0]).trim() === data; });
+  if (p.op === 'remover') {
+    if (idx >= 0) aba.deleteRow(idx + 2);
+    return { ok: true };
+  }
+  if (idx >= 0) {
+    aba.getRange(idx + 2, 2).setValue(String(p.motivo || ''));
+    return { ok: true };
+  }
+  aba.appendRow([data, String(p.motivo || ''), String(p.por || ''), Utilities.formatDate(new Date(), DESP.TZ, 'dd/MM/yyyy HH:mm')]);
+  return { ok: true };
+}
+
+
+/** Cadastro de usuários do portal (aba Acessos: A e-mail, B nome, C setor/cargo). */
+function acesso_(p) {
+  const email = String(p.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { erro: 'E-mail inválido.' };
+  const op = String(p.op || 'incluir');
+  const nome = String(p.nome || '').trim();
+  const cargo = String(p.cargo || '').trim();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const aba = planilhaMural_().getSheetByName('Acessos');
+    if (!aba) return { erro: 'Aba Acessos não encontrada.' };
+    const n = aba.getLastRow() - 1;
+    const emails = n > 0 ? aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0].trim().toLowerCase(); }) : [];
+    const idx = emails.indexOf(email);
+    if (op === 'remover') {
+      if (idx < 0) return { erro: 'Usuário não encontrado.' };
+      aba.deleteRow(idx + 2);
+      return { ok: true };
+    }
+    if (!nome) return { erro: 'Informe o nome.' };
+    if (op === 'editar') {
+      if (idx < 0) return { erro: 'Usuário não encontrado.' };
+      aba.getRange(idx + 2, 2, 1, 2).setValues([[nome, cargo]]);
+      return { ok: true };
+    }
+    if (idx >= 0) return { erro: 'Este e-mail já tem acesso.' };
+    aba.appendRow([email, nome, cargo]);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+
+/* ------------------------------------------------------------------
+ * Conferência da Chefe de Secretaria antes da assinatura do juiz.
+ * Aba "Conferência": A id, B recebido, C urgência, D sistema, E sistema (outro),
+ * F processo, G ato, H ato (outro), I nome, J observação, K e-mail do servidor,
+ * L situação (aguardando, conferido, devolvido), M por, N em, O motivo.
+ * ------------------------------------------------------------------ */
+
+function abaConferencia_() {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Conferência');
+  if (!aba) {
+    aba = ss.insertSheet('Conferência');
+    aba.appendRow(['ID', 'Recebido', 'Urgência', 'Sistema', 'Sistema (outro)', 'Processo', 'Ato', 'Ato (outro)', 'Servidor', 'Observação', 'E-mail', 'Situação', 'Por', 'Em', 'Motivo']);
+    aba.setFrozenRows(1);
+    aba.getRange(1, 1, 1, 15).setFontWeight('bold');
+    aba.getRange('A:B').setNumberFormat('@');
+    aba.getRange('F:F').setNumberFormat('@');
+    aba.getRange('N:N').setNumberFormat('@');
+  }
+  return aba;
+}
+
+/** E-mails de quem confere: cargo Chefe de Secretaria na aba Acessos. */
+function emailsChefia_() {
+  const aba = planilhaMural_().getSheetByName('Acessos');
+  const n = aba.getLastRow() - 1;
+  if (n < 1) return [];
+  return aba.getRange(2, 1, n, 3).getDisplayValues()
+    .filter(function (r) { return r[0].indexOf('@') > 0 && (/chefe de secretaria/i.test(r[2])); })
+    .map(function (r) { return r[0].trim(); });
+}
+
+function conferencia_(p) {
+  const tz = 'America/Sao_Paulo';
+  const agora = Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const aba = abaConferencia_();
+    const rotulo = function (v, outro) { return v === '__outro__' ? String(outro || '') : String(v || ''); };
+    if (p.op === 'incluir') {
+      if (!p.processo || !p.ato || !p.nome) return { erro: 'Pedido incompleto.' };
+      const id = Utilities.getUuid().slice(0, 8);
+      aba.appendRow([id, agora, String(p.urgencia || ''), String(p.sistema || ''), String(p.sistemaOutro || ''), String(p.processo), String(p.ato), String(p.atoOutro || ''), String(p.nome), String(p.obs || ''), String(p.email || ''), 'aguardando', '', '', '']);
+      const para = emailsChefia_();
+      if (para.length) {
+        const ato = rotulo(p.ato, p.atoOutro), sis = rotulo(p.sistema, p.sistemaOutro);
+        try {
+          MailApp.sendEmail({
+            to: para.join(','),
+            subject: 'Documento para conferência: ' + ato + ' (' + p.processo + ')',
+            body: p.nome + ' pediu a conferência de um documento antes da assinatura do juiz.\n\n' +
+              'Ato: ' + ato + '\nSistema: ' + sis + '\nProcesso: ' + p.processo + '\nUrgência: ' + String(p.urgencia || 'Normal').replace(/^[^A-Za-zÀ-ú0-9]+/, '') +
+              (p.obs ? '\nObservação: ' + p.obs : '') +
+              '\n\nConfira e envie ao juiz, ou devolva com o motivo, na área da Chefia:\n' + UNI_().portal + '/chefia#conf',
+            name: UNI_().nomeCurto
+          });
+        } catch (e) { Logger.log('Aviso de conferência não enviado: ' + e); }
+      }
+      return { ok: true, id: id };
+    }
+    if (p.op === 'marcar') {
+      const n = aba.getLastRow() - 1;
+      if (n < 1) return { erro: 'Pedido não encontrado.' };
+      const ids = aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0].trim(); });
+      const i = ids.indexOf(String(p.id || ''));
+      if (i < 0) return { erro: 'Pedido não encontrado.' };
+      const linha = i + 2;
+      const reg = aba.getRange(linha, 1, 1, 15).getDisplayValues()[0];
+      if (reg[11] && reg[11] !== 'aguardando') return { erro: 'Este pedido já foi tratado.' };
+      const sit = p.situacao === 'devolvido' ? 'devolvido' : 'conferido';
+      aba.getRange(linha, 12, 1, 4).setValues([[sit, String(p.por || ''), agora, String(p.motivo || '')]]);
+      const email = reg[10];
+      if (email && email.indexOf('@') > 0) {
+        const ato = rotulo(reg[6], reg[7]);
+        try {
+          MailApp.sendEmail({
+            to: email,
+            subject: (sit === 'conferido' ? 'Conferido e enviado ao juiz: ' : 'Devolvido para correção: ') + ato + ' (' + reg[5] + ')',
+            body: sit === 'conferido'
+              ? 'O documento que você enviou para conferência foi conferido por ' + p.por + ' e já está na fila de assinaturas do juiz.\n\nAto: ' + ato + '\nProcesso: ' + reg[5] + '\n\n' + UNI_().portal + '/assinaturas'
+              : p.por + ' devolveu o documento para correção.\n\nAto: ' + ato + '\nProcesso: ' + reg[5] + '\nO que corrigir: ' + (p.motivo || '') + '\n\nDepois de corrigir, faça um novo pedido:\n' + UNI_().portal + '/assinaturas/pedir',
+            name: UNI_().nomeCurto
+          });
+        } catch (e) { Logger.log('Aviso ao servidor não enviado: ' + e); }
+      }
+      return { ok: true };
+    }
+    return { erro: 'Operação desconhecida.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Uso único: cria a aba Conferência. */
+function criarAbaConferencia() {
+  const aba = abaConferencia_();
+  Logger.log('RESULTADO>>' + aba.getName() + ' ' + aba.getLastRow() + '<<FIM');
+}
+

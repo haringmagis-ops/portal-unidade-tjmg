@@ -1,0 +1,205 @@
+"use client";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { mudarProvidencia, pedirProvidencia, type EstadoProv } from "@/app/(portal)/providencias/acao";
+
+export const ORIGENS = ["Despacho com advogado", "Audiência", "Análise de processo", "Outro"];
+
+export type ProvView = {
+  id: string;
+  em: string;
+  por: string;
+  para: string;
+  processo: string;
+  origem: string;
+  descricao: string;
+  prazo: string;
+  urgente: boolean;
+  situacao: "pendente" | "andamento" | "cumprida" | "ajuste" | "finalizada" | "cancelada";
+  resposta: string;
+  alteradoPor: string;
+  alteradoEm: string;
+  historico: { em: string; por: string; situacao: string; nota: string }[];
+};
+
+const SIT: Record<string, string> = {
+  pendente: "Pendente",
+  andamento: "Em andamento",
+  cumprida: "Cumprida – aguardando conferência",
+  ajuste: "Reaberta para ajuste",
+  finalizada: "Finalizada",
+  cancelada: "Cancelada",
+};
+const COR: Record<string, string> = { pendente: "pendente", andamento: "publicado", cumprida: "concluido", ajuste: "atrasado", finalizada: "concluido", cancelada: "cancelado" };
+const VERBO: Record<string, string> = {
+  pendente: "pediu",
+  andamento: "marcou em andamento",
+  cumprida: "marcou como cumprida",
+  ajuste: "reabriu para ajuste",
+  finalizada: "finalizou",
+  cancelada: "cancelou",
+  editada: "editou o pedido",
+};
+const br = (ymd: string) => (ymd ? ymd.split("-").reverse().join("/") : "");
+
+export function FormProvidencia({ equipe, inicial, aoSalvar }: { equipe: string[]; inicial?: ProvView; aoSalvar?: () => void }) {
+  const [estado, acao, enviando] = useActionState<EstadoProv, FormData>(pedirProvidencia, {});
+  const form = useRef<HTMLFormElement>(null);
+  const ultimo = useRef(0);
+  const [ultimoPara, setUltimoPara] = useState("");
+  useEffect(() => {
+    if (estado.ok && estado.vez && estado.vez !== ultimo.current) {
+      ultimo.current = estado.vez;
+      if (!inicial) form.current?.reset();
+      aoSalvar?.();
+    }
+  }, [estado, inicial, aoSalvar]);
+  const i = inicial;
+  return (
+    <form
+      ref={form}
+      className="comp-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        setUltimoPara(String(f.get("para") || ""));
+        startTransition(() => acao(f));
+      }}
+    >
+      {i && <input type="hidden" name="id" value={i.id} />}
+      <label className="campo">
+        <span className="rot">Para quem</span>
+        <select name="para" className="ent" defaultValue={i?.para || ""} required>
+          <option value="" disabled>Escolha o colaborador</option>
+          {equipe.map((n) => <option key={n}>{n}</option>)}
+        </select>
+      </label>
+      <label className="campo">
+        <span className="rot">Processo <span className="opc">opcional</span></span>
+        <input name="processo" className="ent proc-ent" inputMode="numeric" maxLength={40} defaultValue={i?.processo} placeholder="0000000-00.0000.8.13.0000" />
+      </label>
+      <label className="campo">
+        <span className="rot">Origem <span className="opc">opcional</span></span>
+        <select name="origem" className="ent" defaultValue={i?.origem || ""}>
+          <option value="">—</option>
+          {ORIGENS.map((o) => <option key={o}>{o}</option>)}
+        </select>
+      </label>
+      <label className="campo comp-inteiro">
+        <span className="rot">Providência</span>
+        <textarea name="descricao" className="ent" rows={3} maxLength={2000} required defaultValue={i?.descricao}
+          placeholder="Ex.: certificar se o ofício ao INSS foi respondido e, se não, reiterar com prazo de 10 dias." />
+      </label>
+      <label className="campo">
+        <span className="rot">Prazo <span className="opc">opcional</span></span>
+        <input type="date" name="prazo" className="ent" defaultValue={i?.prazo} />
+      </label>
+      <label className="campo prov-urg">
+        <input type="checkbox" name="urgente" value="1" defaultChecked={i?.urgente} />
+        <span>Urgente</span>
+      </label>
+      <div className="comp-inteiro comp-enviar">
+        <button type="submit" className="btn btn-principal" disabled={enviando}>{enviando ? "Enviando…" : i ? "Salvar alterações" : "Pedir providência"}</button>
+        <span className="muted comp-dica">{i ? "O colaborador recebe um e-mail com a alteração." : "O colaborador recebe um e-mail e vê o pedido na página inicial do portal."}</span>
+      </div>
+      <p className="comp-msg" aria-live="polite">
+        {estado.erro ? <span className="erro">{estado.erro}</span> : estado.ok && !i ? (
+          <span className="ok">Providência enviada{ultimoPara ? ` para ${ultimoPara}` : ""}{estado.avisado === 0 ? " (sem e-mail cadastrado: ela verá no portal)" : ""}.</span>
+        ) : null}
+      </p>
+    </form>
+  );
+}
+
+export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = true, equipe = [] }: { p: ProvView; hoje: string; podeMover: boolean; magistrado: boolean; mostrarPara?: boolean; equipe?: string[] }) {
+  const [estado, acao, enviando] = useActionState<EstadoProv, FormData>(mudarProvidencia, {});
+  const [editando, setEditando] = useState(false);
+  const [nota, setNota] = useState<"" | "cumprida" | "ajuste">("");
+  const campo = useRef<HTMLInputElement>(null);
+  const mudar = (situacao: string, comNota = false) => {
+    const f = new FormData();
+    f.set("id", p.id);
+    f.set("situacao", situacao);
+    if (comNota && campo.current?.value) f.set("nota", campo.current.value);
+    startTransition(() => acao(f));
+  };
+  const comServidor = p.situacao === "pendente" || p.situacao === "andamento" || p.situacao === "ajuste";
+  const aberta = comServidor || p.situacao === "cumprida";
+  const vencida = comServidor && p.prazo && p.prazo < hoje;
+  const ultimoAjuste = p.situacao === "ajuste" ? [...p.historico].reverse().find((h) => h.situacao === "ajuste") : undefined;
+  return (
+    <article className={`prov s-${p.situacao} ${p.urgente && comServidor ? "prov-urgente" : ""}`}>
+      <div className="comp-topo">
+        {p.urgente && comServidor && <span className="comp-sit s-atrasado">Urgente</span>}
+        <span className={`comp-sit s-${COR[p.situacao]}`}>{SIT[p.situacao]}</span>
+        {p.prazo && aberta && <span className={`prov-prazo tn ${vencida ? "vencido" : ""}`}>{vencida ? "Prazo venceu em " : "Prazo: "}{br(p.prazo)}</span>}
+        {p.origem && <span className="muted prov-prazo">{p.origem}</span>}
+      </div>
+      {mostrarPara && <div className="prov-para">Para <b>{p.para}</b></div>}
+      <div className="prov-desc">{p.descricao}</div>
+      {p.processo && <div className="item-m"><span className="proc-inline">{p.processo}</span></div>}
+      {ultimoAjuste?.nota && <p className="comp-prov prov-ajuste"><b>Ajuste pedido pelo juiz:</b> {ultimoAjuste.nota}</p>}
+      {p.situacao === "cumprida" && p.resposta && <p className="comp-prov"><b>O que foi feito:</b> {p.resposta}</p>}
+      <div className="comp-rodape muted">
+        Pedida por {p.por || "—"} em {p.em}
+        {p.alteradoPor ? ` · última movimentação: ${p.alteradoPor}, ${p.alteradoEm}` : ""}
+      </div>
+      {p.historico.length > 0 && (
+        <details className="prov-hist">
+          <summary>Histórico ({p.historico.length})</summary>
+          <ol>
+            {p.historico.map((h, i) => (
+              <li key={i}>
+                <span className="tn muted">{h.em}</span> <b>{h.por}</b> {VERBO[h.situacao] || h.situacao}
+                {h.nota && h.nota !== "Pedido criado" ? <span className="prov-hist-nota">: {h.nota}</span> : null}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {!estado.ok && (
+        <div className="comp-acoes">
+          {podeMover && p.situacao !== "andamento" && comServidor && (
+            <button type="button" className="btn-texto" disabled={enviando} onClick={() => mudar("andamento")}>Em andamento</button>
+          )}
+          {podeMover && comServidor && (
+            <button type="button" className="btn btn-principal btn-p" disabled={enviando} onClick={() => setNota((v) => (v === "cumprida" ? "" : "cumprida"))}>Cumprida</button>
+          )}
+          {magistrado && p.situacao === "cumprida" && (
+            <button type="button" className="btn btn-principal btn-p" disabled={enviando} onClick={() => mudar("finalizada")}>Finalizar</button>
+          )}
+          {magistrado && (p.situacao === "cumprida" || p.situacao === "finalizada") && (
+            <button type="button" className="btn-texto" disabled={enviando} onClick={() => setNota((v) => (v === "ajuste" ? "" : "ajuste"))}>Reabrir para ajuste</button>
+          )}
+          {magistrado && comServidor && (
+            <button type="button" className="btn-texto" disabled={enviando} onClick={() => mudar("finalizada")}>Finalizar</button>
+          )}
+          {magistrado && aberta && equipe.length > 0 && (
+            <button type="button" className="btn-texto" onClick={() => setEditando((v) => !v)} aria-expanded={editando}>{editando ? "Fechar edição" : "Editar"}</button>
+          )}
+          {magistrado && aberta && (
+            <button type="button" className="btn-texto perigo" disabled={enviando} onClick={() => mudar("cancelada")}>Cancelar</button>
+          )}
+          <span aria-live="polite" className="comp-msg-in">
+            {enviando ? "Salvando…" : estado.erro ? <span className="erro">{estado.erro}</span> : null}
+          </span>
+        </div>
+      )}
+      {nota && !estado.ok && (
+        <div className="aviso-recusa">
+          <input
+            ref={campo}
+            className="ent"
+            maxLength={1000}
+            placeholder={nota === "cumprida" ? "O que foi feito (opcional, o juiz vê)" : "O que precisa ser ajustado"}
+          />
+          <button type="button" className="btn btn-linha" disabled={enviando} onClick={() => mudar(nota, true)}>
+            {nota === "cumprida" ? "Confirmar" : "Reabrir"}
+          </button>
+        </div>
+      )}
+      {editando && !estado.ok && <FormProvidencia equipe={equipe} inicial={p} aoSalvar={() => setEditando(false)} />}
+      {estado.ok && <p className="comp-msg"><span className="ok">Movimentação registrada.</span></p>}
+    </article>
+  );
+}

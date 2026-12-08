@@ -1,0 +1,59 @@
+# Portal da Unidade TJMG — guia para quem vai instalar
+
+Este guia é para você, magistrado(a) ou servidor(a), que quer o portal na sua unidade. Você não precisa saber programar: o Claude faz quase tudo pelo navegador do aplicativo dele e para nos pontos em que só você pode agir (entrar nas contas, aprovar permissões, colar chaves secretas).
+
+**Tempo total:** cerca de 2 horas, que podem ser divididas em dias diferentes.
+**Custo:** nenhum. Tudo roda em planos gratuitos (Google, GitHub e Vercel Hobby).
+
+## O que o portal faz
+
+- **Pedidos de assinatura em fila única**, com urgência (réu preso, liminar, prazo do dia) e aviso por e-mail ao juiz. Opção de conferência pela chefia antes da assinatura.
+- **Pauta** das próximas semanas, lida da Google Agenda do gabinete, e **preparo das audiências**.
+- **Avisos**, **providências** pedidas pelo juiz à equipe, **compromissos**, **equipe**, **fotos**, **números** da comarca.
+- **Área da advocacia:** agendamento de despacho (presencial ou por vídeo) e indicação mensal de processos prioritários.
+- Acesso só para quem a unidade cadastra, com login pela conta Google.
+
+## Antes de começar
+
+1. **Converse com a TI do TJMG** sobre o uso de contas externas (Google, GitHub, Vercel) para o portal da unidade.
+2. **Sigilo:** o portal guarda só número de processo e tipo de ato. Nunca peças, documentos ou dados de partes.
+3. Tenha um **computador** com o **aplicativo Claude para desktop** instalado (é nele que o Claude usa o navegador por você) e uma assinatura que permita skills.
+
+## O que você vai precisar informar ao Claude
+
+Separe antes; o Claude vai pedir tudo de uma vez:
+
+| Informação | Exemplo |
+|---|---|
+| Nome completo e nome curto da unidade | 2ª Vara Cível da Comarca de Itabira / 2ª Vara Cível de Itabira |
+| Comarca e sigla de 2 letras | Itabira / IT |
+| Conta Google da unidade (será a dona de tudo) | gabinete.itabira@gmail.com |
+| E-mail do juiz para avisos de urgência | juiz@... |
+| Google Agenda das audiências | a agenda do gabinete |
+| Endereço do fórum | Rua X, 100, Centro |
+| Link fixo de videoconferência do juiz | link da sala |
+| Equipe: nome, e-mail Google e cargo de cada um | planilha ou lista |
+| (opcional) aniversário do município, plantões, telefones úteis, pastas de modelos no Drive | |
+
+**Dica:** use uma conta Google da unidade, não a sua pessoal. Assim o portal continua com a unidade quando houver remoção ou promoção.
+
+## O que só você faz (o Claude avisa na hora)
+
+- Entrar nas contas Google, GitHub e Vercel (e digitar códigos por SMS, se pedidos).
+- Clicar em **Permitir** quando o Google pedir autorização para o script da planilha.
+- Baixar o arquivo de chave da conta de serviço e **colar o conteúdo** na Vercel, sem enviar ao Claude.
+- Colar a **chave secreta do login** na Vercel.
+
+## Como pedir ao Claude
+
+Depois de adicionar a skill **portal-unidade-tjmg** ao seu Claude (Configurações › Capacidades › Skills › enviar o arquivo `.skill` ou a pasta), abra uma conversa no aplicativo para desktop e escreva:
+
+> Quero instalar o Portal da Unidade TJMG na minha vara.
+
+Se preferir sem a skill: envie esta pasta ao Claude e peça para ele seguir `docs/ROTEIRO-DO-AGENTE.md`.
+
+## Depois que estiver no ar
+
+- **Cadastrar e tirar acesso:** página **Usuários** do portal (só o juiz) ou aba **Acessos** da planilha.
+- **Dados da unidade, contatos, modelos, equipe, férias, aniversários:** abas da planilha. O portal atualiza em até 5 minutos.
+- **Atualizações:** chegam sozinhas toda semana, vindas do modelo mantido no TJMG. Você não precisa fazer nada, salvo quando o aviso de atualização pedir para atualizar o Apps Script (o Claude faz isso por você).
