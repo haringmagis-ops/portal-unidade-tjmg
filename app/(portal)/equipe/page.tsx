@@ -9,8 +9,8 @@ const iniciais = (n: string) => n.split(/\s+/).filter((p) => p.length > 2).slice
 const TOM: Record<string, string> = { Gabinete: "verde", Secretaria: "azul", Contadoria: "ouro", CEJUSC: "terra", Apoio: "roxo" };
 
 function Cartao({ p, grande }: { p: Pessoa; grande?: boolean }) {
-  const contato = p.ramal || p.email || p.whatsapp;
-  const temDet = p.atribuicoes.length > 0 || contato;
+  const contato = p.ramal || p.whatsapp;
+  const temDet = p.atribuicoes.length > 0 || contato || p.ausencia;
   const cab = (
     <>
       {p.foto ? <img className="org-foto" src={p.foto} alt="" /> : <span className="org-foto org-ini" aria-hidden="true">{iniciais(p.nome)}</span>}
@@ -24,10 +24,10 @@ function Cartao({ p, grande }: { p: Pessoa; grande?: boolean }) {
       <summary className="org-cab">{cab}</summary>
       <div className="org-det">
         {p.atribuicoes.length > 0 && <ul className="org-fr">{p.atribuicoes.map((a) => <li key={a}>{a}</li>)}</ul>}
+        {p.ausencia && <p className="org-cont"><span><b>Na ausência:</b> {p.ausencia}</span></p>}
         {contato && (
           <p className="org-cont">
             {p.ramal && <span>Ramal {p.ramal}</span>}
-            {p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}
             {p.whatsapp && <a href={`https://wa.me/55${p.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">WhatsApp</a>}
           </p>
         )}

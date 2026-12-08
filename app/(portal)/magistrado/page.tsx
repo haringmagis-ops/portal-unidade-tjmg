@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/user";
-import { perfil } from "@/lib/papel";
+import { ehAdmin, perfil } from "@/lib/papel";
+import { deHoje, getAniversariantes, getParabens } from "@/lib/aniversarios";
 import { getFila } from "@/lib/dados";
 import { getAvisos, visiveis } from "@/lib/avisos";
 import { getCompromissos, proximos } from "@/lib/compromissos";
@@ -57,6 +58,9 @@ export default async function Magistrado() {
   const noPainel = visiveis(avisos || [], hoje);
   const abertos = comps ? proximos(comps) : [];
   const reacoes = await getReacoes().catch(() => []);
+  const admin = ehAdmin(u);
+  const anivHoje = admin ? deHoje((await seguro(getAniversariantes())) || [], hoje) : [];
+  const parabPend = admin && anivHoje.length ? (await getParabens().catch(() => [])).filter((p) => p.data === hoje && p.situacao === "pendente").length : 0;
   const alcance = (id: string) => {
     const l = reacoes.filter((r) => r.aviso === id);
     if (!l.length) return "Ninguém reagiu ainda.";
@@ -83,6 +87,9 @@ export default async function Magistrado() {
         <li><a href="#desp"><b className="tn">{despachos ? despachos.length : "–"}</b> despacho{despachos?.length === 1 ? "" : "s"} com a advocacia</a></li>
         <li><a href="#prep" className={rp && (rp.alerta || rp.risco) ? "alerta" : ""}><b className="tn">{rp ? rp.total - rp.prontas : "–"}</b> audiência{rp && rp.total - rp.prontas === 1 ? "" : "s"} a conferir{rp?.risco ? ` (${rp.risco} em risco)` : ""}</a></li>
         <li><a href="#comp"><b className="tn">{abertos.length}</b> compromisso{abertos.length === 1 ? "" : "s"} em aberto</a></li>
+        {admin && (
+          <li><Link href="/magistrado/aniversarios" className={parabPend ? "alerta" : ""}><b className="tn">{anivHoje.length}</b> aniversário{anivHoje.length === 1 ? "" : "s"} hoje{parabPend ? ` (${parabPend} mensage${parabPend === 1 ? "m" : "ns"} para aprovar)` : ""}</Link></li>
+        )}
       </ul>
 
       {fotosPend.length > 0 && (

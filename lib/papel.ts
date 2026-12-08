@@ -58,3 +58,25 @@ export async function perfil(u: User): Promise<{ nome: string; magistrado: boole
   const chefia = !magistrado && /chefe/i.test(linha?.setor || "") && !/contadoria/i.test(linha?.setor || "");
   return { nome, magistrado, chefia, publicaDireto, admin: ehAdmin(u) };
 }
+
+/**
+ * Quem vê cada painel de produtividade.
+ * - Gabinete: juiz titular (administrador) e assessor do juiz.
+ * - Secretaria: juiz, Chefe de Secretaria e assessor do juiz.
+ * - Oficiais de justiça: juiz, Chefe de Contadoria e assessor do juiz.
+ * "Assessor do juiz" = ficha (tela Pessoas) com perfil Assessor no setor Gabinete e sem subsetor
+ * (assessores de outros juízes recebem um subsetor).
+ */
+export async function paineisProdutividade(u: User): Promise<{ gabinete: boolean; secretaria: boolean; oficiais: boolean }> {
+  if (ehAdmin(u)) return { gabinete: true, secretaria: true, oficiais: true };
+  if (DEMO_COMO || demoMode || u.demo) return { gabinete: false, secretaria: false, oficiais: false };
+  const { getFichas } = await import("./pessoas");
+  const e = u.email.toLowerCase();
+  const f = (await getFichas().catch(() => [])).find((x) => x.email === e);
+  const linha = (await acessos()).find((l) => l.email === e);
+  const assessorJuiz = Boolean(f && /^assessor/i.test(f.perfil) && /^gabinete$/i.test(f.setor) && !f.subsetor);
+  const cargo = `${f?.cargo || ""} ${f?.perfil || ""} ${linha?.setor || ""}`;
+  const chefeSec = /chefe de secretaria/i.test(cargo);
+  const chefeCont = /chefe de contadoria/i.test(cargo);
+  return { gabinete: assessorJuiz, secretaria: assessorJuiz || chefeSec, oficiais: assessorJuiz || chefeCont };
+}

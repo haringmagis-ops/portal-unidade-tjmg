@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireUser } from "@/lib/user";
 import { ehAdmin } from "@/lib/papel";
 import { listarUsuarios } from "@/lib/usuarios";
@@ -25,6 +26,7 @@ export default async function Usuarios() {
       <div>
         <h1 className="titulo-sm">Usuários</h1>
         <p className="sub">Quem pode entrar no portal. Cadastre com o e-mail da conta Google da pessoa; o acesso vale em até 2 minutos.</p>
+        <p className="sub">Prefira a tela <Link href="/pessoas">Pessoas</Link>: ela reúne acesso, aniversário, equipe e advogados, e mantém esta lista em sincronia.</p>
       </div>
 
       <section aria-labelledby="novo-usr" className="tom-verde">

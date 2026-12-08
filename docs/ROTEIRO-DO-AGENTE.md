@@ -97,12 +97,12 @@ Em console.cloud.google.com, logado na conta dona:
 2. Abra o portal, entre com a conta do juiz. Confira: nome da unidade no topo, selo com a sigla, pauta (se ligada), área do Magistrado.
 3. Faça um pedido de assinatura de teste (urgência "Réu preso") e confira: linha na aba Pendentes, e-mail ao juiz, pedido na fila. Marque como assinado na área do Magistrado.
 4. Abra `/oab` numa janela anônima: deve pedir login Google do advogado.
-5. Entregue à pessoa: o endereço, onde cadastrar a equipe (aba Acessos ou página Usuários), o lembrete de sigilo e o canal de atualização (abaixo).
+5. Entregue à pessoa: o endereço, onde cadastrar a equipe (página Pessoas), o lembrete de sigilo e o canal de atualização (abaixo).
 
 ## Depois da instalação
 
 - **Atualizações:** toda segunda-feira a cópia busca as novidades do modelo (GitHub Actions › "Atualizar do modelo") e a Vercel republica. Mudanças no Apps Script não chegam sozinhas: quando o modelo avisar em `CHANGELOG.md` que o Apps Script mudou, repita o passo 3.4 só com os arquivos alterados e publique uma **nova versão** da implantação (Implantar › Gerenciar implantações › editar › Nova versão).
-- **Conteúdo da unidade** fica na planilha (abas Unidade, Acessos, Equipe, Contatos, Modelos, Férias, Aniversariantes). Nada disso é sobrescrito pela atualização.
+- **Conteúdo da unidade** fica na planilha (abas Unidade, Acessos, Equipe — a ficha de cada pessoa —, Contatos, Modelos, Férias, Advogados, Parabéns). Nada disso é sobrescrito pela atualização.
 - **Textos de orientação** (`lib/conteudo.ts`) são uma base comum do TJMG (Código de Normas da CGJ). A página avisa que estão pendentes de validação pelo juiz.
 
 ## Problemas comuns

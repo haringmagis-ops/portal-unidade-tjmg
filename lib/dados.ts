@@ -1,5 +1,6 @@
 import "server-only";
 import { config, googleConfigured } from "./config";
+import { curto, getFichas } from "./pessoas";
 import { readSheet, type CalEvent } from "./google";
 import { addDays, ddmm, hm, parseBrDate, startOfDay, ymd } from "./datas";
 import { getAvisos, visiveis } from "./avisos";
@@ -240,9 +241,15 @@ export async function getMural(): Promise<Mural> {
     readSheet(config.sheetMuralId, "Férias!A2:E300").catch(() => []),
   ]);
   const avisos = visiveis(av).map((a) => ({ id: a.id, data: a.data, titulo: a.titulo, texto: a.texto, categoria: a.categoria, validade: a.validade }));
-  const aniversarios = an
-    .map((r) => ({ nome: (r[0] || "").trim(), dia: Number(r[1]), mes: Number(r[2]), setor: (r[3] || "").trim() }))
-    .filter((a) => a.nome && a.dia >= 1 && a.dia <= 31 && a.mes >= 1 && a.mes <= 12);
+  // Aniversários: da ficha (aba Equipe); enquanto ela estiver vazia, da aba antiga Aniversariantes.
+  const daFicha = (await getFichas().catch(() => []))
+    .filter((f) => !f.naoExibir && f.dia >= 1 && f.dia <= 31 && f.mes >= 1 && f.mes <= 12)
+    .map((f) => ({ nome: curto(f), dia: f.dia, mes: f.mes, setor: f.cargo }));
+  const aniversarios = daFicha.length
+    ? daFicha
+    : an
+        .map((r) => ({ nome: (r[0] || "").trim(), dia: Number(r[1]), mes: Number(r[2]), setor: (r[3] || "").trim() }))
+        .filter((a) => a.nome && a.dia >= 1 && a.dia <= 31 && a.mes >= 1 && a.mes <= 12);
   const ferias = fe
     .map((r) => ({
       nome: (r[0] || "").trim(),

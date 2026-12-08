@@ -68,6 +68,10 @@ function doPost(e) {
   if (p.acao === 'conferencia') return json_(conferencia_(p));
   if (p.acao === 'pedido') return json_(pedido_(p));
   if (p.acao === 'oab') return json_(oab_(p));
+  if (p.acao === 'parabens') return json_(parabens_(p));
+  if (p.acao === 'pessoa') return json_(pessoa_(p));
+  if (p.acao === 'advogado') return json_(advogado_(p));
+  if (p.acao === 'produtividade') return json_(produtividade_(p));
   return json_({ erro: 'ação desconhecida' });
 }
 
@@ -1108,3 +1112,282 @@ function criarAbaConferencia() {
   Logger.log('RESULTADO>>' + aba.getName() + ' ' + aba.getLastRow() + '<<FIM');
 }
 
+/* ---------------- PARABÉNS (aniversários) ---------------- */
+/** Ação "parabens". op: enviar | decidir | confirmar | aprovarTexto | modo. O portal confere quem pode cada uma. */
+const PARAB_COLS = ['ID', 'Aniversário (aaaa-mm-dd)', 'Para (e-mail)', 'Para (nome)', 'De (nome)', 'De (e-mail)', 'Quando', 'Mensagem', 'Situação', 'Decidido por', 'Decidido em'];
+
+function abaParabens_() {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Parabéns');
+  if (!aba) {
+    aba = ss.insertSheet('Parabéns');
+    aba.appendRow(PARAB_COLS);
+    aba.setFrozenRows(1);
+    aba.getRange('A:B').setNumberFormat('@');
+  }
+  return aba;
+}
+
+function parabensModo_() {
+  const c = planilhaMural_().getSheetByName('Config');
+  return String(c.getRange('B3').getValue() || '').trim() === 'aprovar' ? 'aprovar' : 'na hora';
+}
+
+function parabens_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = planilhaMural_();
+    if (p.op === 'modo') {
+      ss.getSheetByName('Config').getRange('A3:B3').setValues([['Parabéns: moderação', p.modo === 'aprovar' ? 'aprovar' : 'na hora']]);
+      return { ok: true };
+    }
+    if (p.op === 'confirmar' || p.op === 'aprovarTexto') {
+      const an = abaEquipe_(); // os aniversários vêm da ficha de cada pessoa (aba Equipe)
+      const linha = Number(p.linha);
+      if (!(linha >= 2) || linha > an.getLastRow()) return { erro: 'Linha inválida.' };
+      if (String(an.getRange(linha, EQ.nome).getDisplayValue()).trim() !== String(p.nome || '').trim()) return { erro: 'A lista mudou. Recarregue a página.' };
+      an.getRange(linha, p.op === 'confirmar' ? EQ.conf : EQ.aprov).setValue(p.valor === false ? '' : agoraTxt_() + ' · ' + String(p.por || ''));
+      return { ok: true };
+    }
+    const aba = abaParabens_();
+    const n = aba.getLastRow() - 1;
+    if (p.op === 'enviar') {
+      const para = String(p.para || '').toLowerCase().trim();
+      const de = String(p.deEmail || '').toLowerCase().trim();
+      const dia = String(p.dia || '');
+      if (!para || !de || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return { erro: 'Dados incompletos.' };
+      const texto = String(p.texto || '').replace(/\s+/g, ' ').trim().slice(0, 280);
+      const sit = parabensModo_() === 'aprovar' ? 'pendente' : 'visivel';
+      const d = n > 0 ? aba.getRange(2, 1, n, 9).getDisplayValues() : [];
+      const i = d.findIndex(function (r) { return r[1] === dia && r[2].toLowerCase() === para && r[5].toLowerCase() === de; });
+      if (i >= 0) {
+        aba.getRange(i + 2, 7, 1, 5).setValues([[agoraTxt_(), texto, sit, '', '']]);
+        return { ok: true, id: d[i][0], situacao: sit };
+      }
+      const id = Utilities.getUuid().slice(0, 8);
+      aba.appendRow([id, dia, para, String(p.paraNome || ''), String(p.de || ''), de, agoraTxt_(), texto, sit, '', '']);
+      return { ok: true, id: id, situacao: sit };
+    }
+    if (p.op === 'decidir') {
+      const sit = ['visivel', 'vetada'].indexOf(p.situacao) >= 0 ? p.situacao : '';
+      if (!sit) return { erro: 'Situação inválida.' };
+      const ids = n > 0 ? aba.getRange(2, 1, n, 1).getDisplayValues() : [];
+      const i = ids.findIndex(function (r) { return r[0] === String(p.id); });
+      if (i < 0) return { erro: 'Mensagem não encontrada.' };
+      aba.getRange(i + 2, 9, 1, 3).setValues([[sit, String(p.por || ''), agoraTxt_()]]);
+      return { ok: true };
+    }
+    return { erro: 'Operação desconhecida.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------------- PESSOAS (ficha da aba Equipe) e ADVOGADOS ---------------- */
+/** Aba Equipe = ficha de cada pessoa. A aba Acessos (login) é mantida em sincronia pela coluna "Perfil de acesso". */
+const EQUIPE_COLS = ['Setor', 'Subsetor', 'Nome', 'Cargo', 'Vínculo', 'Coordena', 'Atribuições', 'Ramal', 'E-mail', 'WhatsApp', 'Foto', 'Ordem',
+  'Apelido', 'Dia', 'Mês', 'Na ausência', 'Perfil de acesso', 'Não exibir aniversário', 'Confirmado em', 'Mensagem personalizada', 'Mensagem aprovada em', 'ID', 'Observação'];
+const EQ = { nome: 3, email: 9, perfil: 17, naoExibir: 18, conf: 19, msg: 20, aprov: 21, id: 22, obs: 23 };
+const EQ_EDITAVEIS = ['setor', 'subsetor', 'nome', 'cargo', 'vinculo', 'coordena', 'atribuicoes', 'ramal', 'email', 'whatsapp', 'foto', 'ordem',
+  'apelido', 'dia', 'mes', 'ausencia', 'perfil', 'naoExibir'];
+
+function abaEquipe_() {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName('Equipe');
+  if (!aba) {
+    aba = ss.insertSheet('Equipe');
+    aba.appendRow(EQUIPE_COLS);
+    aba.setFrozenRows(1);
+    aba.getRange('V:V').setNumberFormat('@');
+  }
+  if (String(aba.getRange(1, 13).getValue()) === '') aba.getRange(1, 1, 1, EQUIPE_COLS.length).setValues([EQUIPE_COLS]);
+  return aba;
+}
+
+/** Linha (1-based) da aba Acessos com este e-mail, ou 0. */
+function linhaAcesso_(acessos, email) {
+  const n = acessos.getLastRow() - 1;
+  if (!email || n < 1) return 0;
+  const v = acessos.getRange(2, 1, n, 1).getDisplayValues();
+  for (let i = 0; i < v.length; i++) if (v[i][0].trim().toLowerCase() === email) return i + 2;
+  return 0;
+}
+
+function sincronizarAcesso_(email, nome, perfil) {
+  if (!email) return;
+  const acessos = planilhaMural_().getSheetByName('Acessos');
+  const l = linhaAcesso_(acessos, email);
+  if (perfil) {
+    if (l) acessos.getRange(l, 2, 1, 2).setValues([[nome, perfil]]);
+    else acessos.appendRow([email, nome, perfil]);
+  } else if (l) {
+    acessos.deleteRow(l);
+  }
+}
+
+function pessoa_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const aba = abaEquipe_();
+    const n = aba.getLastRow() - 1;
+    const dados = n > 0 ? aba.getRange(2, 1, n, EQUIPE_COLS.length).getDisplayValues() : [];
+    const idx = p.id ? dados.findIndex(function (r) { return r[EQ.id - 1] === String(p.id); }) : -1;
+    if (p.id && idx < 0) return { erro: 'Pessoa não encontrada. Recarregue a página.' };
+    const antigo = idx >= 0 ? dados[idx] : null;
+    const emailAntigo = antigo ? antigo[EQ.email - 1].trim().toLowerCase() : '';
+
+    if (p.op === 'remover') {
+      if (!antigo) return { erro: 'Pessoa não encontrada.' };
+      aba.deleteRow(idx + 2);
+      sincronizarAcesso_(emailAntigo, '', '');
+      return { ok: true };
+    }
+    if (p.op !== 'salvar') return { erro: 'Operação desconhecida.' };
+
+    const f = p.f || {};
+    const v = {};
+    EQ_EDITAVEIS.forEach(function (k) { v[k] = String(f[k] == null ? '' : f[k]).trim().slice(0, k === 'atribuicoes' || k === 'ausencia' ? 1500 : 200); });
+    v.email = v.email.toLowerCase();
+    if (!v.nome) return { erro: 'Informe o nome.' };
+    if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return { erro: 'E-mail inválido.' };
+    if (v.perfil && !v.email) return { erro: 'Para entrar no portal, informe o e-mail da conta Google.' };
+    if (v.email && dados.some(function (r, i) { return i !== idx && r[EQ.email - 1].trim().toLowerCase() === v.email; })) return { erro: 'Este e-mail já está na ficha de outra pessoa.' };
+
+    const linha = [v.setor, v.subsetor, v.nome, v.cargo, v.vinculo, v.coordena, v.atribuicoes, v.ramal, v.email, v.whatsapp, v.foto, v.ordem,
+      v.apelido, v.dia, v.mes, v.ausencia, v.perfil, v.naoExibir];
+    let conf = antigo ? antigo[EQ.conf - 1] : '';
+    let aprov = antigo ? antigo[EQ.aprov - 1] : '';
+    const msg = String(f.msg == null ? (antigo ? antigo[EQ.msg - 1] : '') : f.msg).trim().slice(0, 400);
+    if (antigo && v.email !== emailAntigo) conf = '';           // confirmação vale para o e-mail que foi conferido
+    if (antigo && msg !== antigo[EQ.msg - 1]) aprov = '';      // texto novo precisa de nova aprovação
+    if (f.confirmar === true && v.email) conf = agoraTxt_() + ' · ' + String(p.por || '');
+    const id = antigo ? antigo[EQ.id - 1] : 'p' + Utilities.getUuid().slice(0, 6);
+    const obs = String(f.obs == null ? (antigo ? antigo[EQ.obs - 1] : '') : f.obs).trim().slice(0, 500);
+    const completa = linha.concat([conf, msg, aprov, id, obs]);
+    if (antigo) aba.getRange(idx + 2, 1, 1, completa.length).setValues([completa]);
+    else aba.appendRow(completa);
+
+    if (emailAntigo && emailAntigo !== v.email) sincronizarAcesso_(emailAntigo, '', '');
+    sincronizarAcesso_(v.email, v.nome, v.perfil);
+    return { ok: true, id: id };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Advogados locais (aba Advogados: E-mail · Nome · OAB · Incluído em). op incluir | editar | remover. */
+function advogado_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = planilhaMural_();
+    let aba = ss.getSheetByName('Advogados');
+    if (!aba) { aba = ss.insertSheet('Advogados'); aba.appendRow(['E-mail (conta Google)', 'Nome', 'OAB', 'Incluído em']); aba.setFrozenRows(1); }
+    if (String(aba.getRange(1, 4).getValue()) === '') aba.getRange(1, 4).setValue('Incluído em');
+    const email = String(p.email || '').trim().toLowerCase();
+    const antigo = String(p.emailAntigo || email).trim().toLowerCase();
+    const n = aba.getLastRow() - 1;
+    const emails = n > 0 ? aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0].trim().toLowerCase(); }) : [];
+    if (p.op === 'remover') {
+      const i = emails.indexOf(email);
+      if (i < 0) return { erro: 'Advogado não encontrado.' };
+      aba.deleteRow(i + 2);
+      return { ok: true };
+    }
+    const nome = String(p.nome || '').trim().slice(0, 150);
+    const oab = String(p.oab || '').trim().slice(0, 40);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { erro: 'E-mail inválido.' };
+    if (!nome || !oab) return { erro: 'Informe nome e número da OAB.' };
+    if (p.op === 'editar') {
+      const i = emails.indexOf(antigo);
+      if (i < 0) return { erro: 'Advogado não encontrado.' };
+      if (email !== antigo && emails.indexOf(email) >= 0) return { erro: 'Este e-mail já está cadastrado.' };
+      aba.getRange(i + 2, 1, 1, 3).setValues([[email, nome, oab]]);
+      return { ok: true };
+    }
+    if (emails.indexOf(email) >= 0) return { erro: 'Este e-mail já está cadastrado.' };
+    aba.appendRow([email, nome, oab, agoraTxt_()]);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------------- PRODUTIVIDADE DO GABINETE ---------------- */
+/** Lê a planilha de controle de minutas informada na aba Unidade (uma aba por mês: JANEIRO, FEVEREIRO…) e devolve só totais
+ *  conferidos a partir das linhas. Colunas achadas pelo título: Processo, Tipo de Documento, Justiça, Sistema, Responsável. */
+const PROD_MESES = { 'JANEIRO': 1, 'FEVEREIRO': 2, 'MARÇO': 3, 'ABRIL': 4, 'MAIO': 5, 'JUNHO': 6, 'JULHO': 7, 'AGOSTO': 8, 'SETEMBRO': 9, 'OUTUBRO': 10, 'NOVEMBRO': 11, 'DEZEMBRO': 12 };
+
+function produtividade_(p) {
+  const id = String((p && p.planilha) || '').trim();
+  if (!/^[-\w]{30,}$/.test(id)) return { erro: 'Planilha de produtividade não informada na aba Unidade.' };
+  const cache = CacheService.getScriptCache();
+  const guardado = cache.get('produtividade_' + id);
+  if (guardado) return JSON.parse(guardado);
+  let ss;
+  try { ss = SpreadsheetApp.openById(id); } catch (e) { return { erro: 'Sem acesso à planilha de produtividade. Ela precisa estar com a conta dona do Apps Script.' }; }
+  const tz = Session.getScriptTimeZone();
+  const ano = Number(Utilities.formatDate(new Date(), tz, 'yyyy'));
+  const meses = [];
+  const avisos = [];
+  const vistos = {};
+  let duplicadas = 0;
+  let layoutAnterior = null;
+  const abas = ss.getSheets().map(function (s) {
+    const nome = s.getName();
+    const chave = Object.keys(PROD_MESES).find(function (k) { return nome.toUpperCase().indexOf(k) === 0 && !/PRIORIDADE/i.test(nome); });
+    return chave ? { s: s, nome: nome, mes: PROD_MESES[chave] } : null;
+  }).filter(Boolean).sort(function (a, b) { return a.mes - b.mes; });
+
+  abas.forEach(function (a) {
+    const v = a.s.getDataRange().getDisplayValues();
+    let hi = -1;
+    for (let i = 0; i < Math.min(v.length, 5); i++) if (v[i].some(function (c) { return /^processo$/i.test(String(c).trim()); })) { hi = i; break; }
+    let col;
+    if (hi >= 0) {
+      const h = v[hi].map(function (c) { return String(c).trim().toLowerCase(); });
+      const achar = function (re) { return h.findIndex(function (c) { return re.test(c); }); };
+      col = { proc: achar(/^processo$/), tipo: achar(/^tipo de (documento|minuta)/), just: achar(/^justi/), sis: achar(/^sistema/), resp: achar(/^respons/) };
+      layoutAnterior = col;
+    } else {
+      col = layoutAnterior;
+      avisos.push('A aba ' + a.nome + ' não tem cabeçalho com os títulos das colunas; usei a disposição da aba anterior.');
+    }
+    if (!col || col.proc < 0 || col.tipo < 0) { avisos.push('Não consegui ler a aba ' + a.nome + '.'); return; }
+    const m = { aba: a.nome, mes: a.mes, total: 0, tipo: {}, resp: {}, just: {}, sis: {}, semTipo: 0, foraDoMes: 0, dataInvalida: 0, dias: {} };
+    for (let i = hi + 1; i < v.length; i++) {
+      const r = v[i];
+      const proc = String(r[col.proc] || '').trim();
+      const tipoBruto = String(r[col.tipo] || '').trim();
+      const respBruto = col.resp >= 0 ? String(r[col.resp] || '').trim() : '';
+      if (!proc && !tipoBruto && !respBruto) continue;
+      if (/^processo$|^coluna/i.test(proc)) continue;
+      const data = [r[0], r[1]].map(function (c) { return String(c || '').trim(); }).find(function (c) { return /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(c); }) || '';
+      const tipo = ['Decisão', 'Despacho', 'Sentença'].indexOf(tipoBruto) >= 0 ? tipoBruto : (tipoBruto ? 'Outros' : 'Sem tipo');
+      const resp = respBruto || 'Sem responsável';
+      m.total++;
+      m.tipo[tipo] = (m.tipo[tipo] || 0) + 1;
+      if (!m.resp[resp]) m.resp[resp] = { total: 0, 'Decisão': 0, 'Despacho': 0, 'Sentença': 0, 'Outros': 0, 'Sem tipo': 0 };
+      m.resp[resp].total++; m.resp[resp][tipo]++;
+      const j = col.just >= 0 ? String(r[col.just] || '').trim() || 'Sem justiça' : 'Sem justiça';
+      m.just[j] = (m.just[j] || 0) + 1;
+      const s = col.sis >= 0 ? String(r[col.sis] || '').trim() || 'Sem sistema' : 'Sem sistema';
+      m.sis[s] = (m.sis[s] || 0) + 1;
+      if (tipo === 'Sem tipo') m.semTipo++;
+      if (!data) m.dataInvalida++;
+      else {
+        const p = data.split('/').map(Number);
+        if (p[1] !== a.mes || p[2] !== ano) { if (p[2] < 2020 || p[2] > ano) m.dataInvalida++; else m.foraDoMes++; }
+        else { const d = String(p[0]).padStart(2, '0'); m.dias[d] = (m.dias[d] || 0) + 1; }
+      }
+      const k = proc.replace(/\D/g, '') + '|' + tipoBruto + '|' + data;
+      if (proc) { if (vistos[k]) duplicadas++; else vistos[k] = 1; }
+    }
+    meses.push(m);
+  });
+  const res = { ok: true, ano: ano, geradoEm: agoraTxt_(), meses: meses, duplicadas: duplicadas, avisos: avisos };
+  try { cache.put('produtividade_' + id, JSON.stringify(res), 600); } catch (e) { /* grande demais para o cache: segue sem */ }
+  return res;
+}

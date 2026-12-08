@@ -4,11 +4,12 @@ import { readSheet } from "./google";
 
 /**
  * Aba "Equipe" da planilha do mural, uma linha por pessoa:
- * Setor | Subsetor | Nome | Cargo | Vínculo | Coordena | Atribuições | Ramal | E-mail | WhatsApp | Foto | Ordem
+ * Setor | Subsetor | Nome | Cargo | Vínculo | Coordena | Atribuições | Ramal | E-mail | WhatsApp | Foto | Ordem | … | P Na ausência
+ * (é a mesma aba da ficha de pessoas, lib/pessoas.ts; o e-mail não é mostrado na página Equipe)
  */
 export type Pessoa = {
   setor: string; subsetor: string; nome: string; cargo: string; vinculo: string; coordena: boolean;
-  atribuicoes: string[]; ramal: string; email: string; whatsapp: string; foto: string; ordem: number;
+  atribuicoes: string[]; ramal: string; email: string; whatsapp: string; foto: string; ordem: number; ausencia?: string;
 };
 export type Grupo = { nome: string; pessoas: Pessoa[] };
 export type Setor = { nome: string; coord: Pessoa[]; grupos: Grupo[]; total: number };
@@ -31,7 +32,7 @@ export async function getEquipe(): Promise<{ juiz: Pessoa | null; setores: Setor
   let pessoas: Pessoa[] = [];
   let exemplo = false;
   if (googleConfigured && config.sheetMuralId) {
-    const rows = await readSheet(config.sheetMuralId, "Equipe!A2:L300", 300).catch(() => null);
+    const rows = await readSheet(config.sheetMuralId, "Equipe!A2:P400", 300).catch(() => null);
     pessoas = (rows || [])
       .map((r, i) => ({
         setor: (r[0] || "").trim(), subsetor: (r[1] || "").trim(), nome: (r[2] || "").trim(), cargo: (r[3] || "").trim(),
@@ -39,6 +40,7 @@ export async function getEquipe(): Promise<{ juiz: Pessoa | null; setores: Setor
         atribuicoes: (r[6] || "").split(/[;\n]/).map((x) => x.trim()).filter(Boolean),
         ramal: (r[7] || "").trim(), email: (r[8] || "").trim(), whatsapp: (r[9] || "").trim(), foto: urlFoto(r[10]),
         ordem: Number(r[11]) || 100 + i,
+        ausencia: (r[15] || "").trim(),
       }))
       .filter((p) => p.nome);
   }

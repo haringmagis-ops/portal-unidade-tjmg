@@ -57,6 +57,8 @@ Pronto: o Claude lê o roteiro sempre na versão mais nova e conduz o resto. Nã
 
 ## Depois que estiver no ar
 
-- **Cadastrar e tirar acesso:** página **Usuários** do portal (só o juiz) ou aba **Acessos** da planilha.
+- **Cadastrar e tirar acesso:** página **Pessoas** do portal (só o juiz). Ela reúne, numa ficha por pessoa, acesso, aniversário, setor, atribuições, quem assume na ausência, ramal e WhatsApp, e tem uma aba para cadastrar os **advogados** locais. A aba Acessos da planilha é mantida em sincronia.
+- **Parabéns:** no dia do aniversário, a pessoa vê uma faixa de parabéns e os colegas podem deixar mensagens. Só aparece para quem tem e-mail na ficha e foi confirmado pelo juiz na tela **Aniversários** (área do Magistrado), onde ele também pode vetar mensagens.
+- **Produtividade:** para ligar o painel do gabinete, informe na aba **Unidade** o campo **Planilha de produtividade do gabinete** (planilha de controle de minutas, uma aba por mês). O painel só aparece para o juiz e o assessor do juiz.
 - **Dados da unidade, contatos, modelos, equipe, férias, aniversários:** abas da planilha. O portal atualiza em até 5 minutos.
 - **Atualizações:** chegam sozinhas toda semana, vindas do modelo mantido no TJMG. Você não precisa fazer nada, salvo quando o aviso de atualização pedir para atualizar o Apps Script (o Claude faz isso por você).

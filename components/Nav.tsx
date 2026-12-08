@@ -31,7 +31,7 @@ function useAtivo() {
 }
 
 /** Faixa de navegação (computador e tablet). */
-export function Nav({ magistrado = false, chefia = false }: { magistrado?: boolean; chefia?: boolean }) {
+export function Nav({ magistrado = false, chefia = false, produtividade = false }: { magistrado?: boolean; chefia?: boolean; produtividade?: boolean }) {
   const ativo = useAtivo();
   const mais = useRef<HTMLDetailsElement>(null);
   const maisAtivo = MAIS.some((i) => ativo(i.href));
@@ -61,6 +61,11 @@ export function Nav({ magistrado = false, chefia = false }: { magistrado?: boole
               Chefia
             </Link>
           )}
+          {produtividade && (
+            <Link href="/produtividade" className="nav-mag" aria-current={ativo("/produtividade") ? "page" : undefined}>
+              Produtividade
+            </Link>
+          )}
           {magistrado && (
             <Link href="/magistrado" className="nav-mag" aria-current={ativo("/magistrado") ? "page" : undefined}>
               Magistrado
@@ -73,14 +78,15 @@ export function Nav({ magistrado = false, chefia = false }: { magistrado?: boole
 }
 
 /** Botão "Menu" do celular, com todas as seções. */
-export function MenuCel({ magistrado = false, chefia = false, admin = false }: { magistrado?: boolean; chefia?: boolean; admin?: boolean }) {
+export function MenuCel({ magistrado = false, chefia = false, admin = false, produtividade = false }: { magistrado?: boolean; chefia?: boolean; admin?: boolean; produtividade?: boolean }) {
   const ativo = useAtivo();
   const ref = useRef<HTMLDetailsElement>(null);
   const todos = [
     ...ITENS,
     ...MAIS,
     ...(chefia ? [{ href: "/chefia", nome: "Chefia" }] : []),
-    ...(admin ? [{ href: "/usuarios", nome: "Usuários" }] : []),
+    ...(admin ? [{ href: "/pessoas", nome: "Pessoas" }] : []),
+    ...(produtividade ? [{ href: "/produtividade", nome: "Produtividade" }] : []),
     ...(magistrado ? [{ href: "/magistrado", nome: "Magistrado" }] : []),
   ];
   return (

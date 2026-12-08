@@ -4,7 +4,7 @@ import { Marca } from "@/components/Marca";
 import { SISTEMAS } from "@/lib/conteudo";
 import { requireUser } from "@/lib/user";
 import { googleConfigured } from "@/lib/config";
-import { perfil } from "@/lib/papel";
+import { paineisProdutividade, perfil } from "@/lib/papel";
 import { getUnidade } from "@/lib/unidade";
 
 export const dynamic = "force-dynamic";
@@ -13,10 +13,11 @@ export default async function PortalLayout({ children }: { children: React.React
   const user = await requireUser();
   const u = await getUnidade();
   const papeis = await perfil(user).catch(() => ({ nome: user.name, magistrado: false, chefia: false, admin: false }));
+  const prod = await paineisProdutividade(user).catch(() => ({ gabinete: false, secretaria: false, oficiais: false }));
   return (
     <>
       <a href="#conteudo" className="skip">Pular para o conteúdo</a>
-      <Topo user={user} nome={papeis.nome} magistrado={papeis.magistrado} chefia={papeis.chefia} admin={papeis.admin} />
+      <Topo user={user} nome={papeis.nome} magistrado={papeis.magistrado} chefia={papeis.chefia} admin={papeis.admin} produtividade={prod.gabinete || prod.secretaria || prod.oficiais} />
       {(user.demo || !googleConfigured) && (
         <div className="faixa-demo" role="note">
           <div>

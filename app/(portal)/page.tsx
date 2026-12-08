@@ -22,6 +22,8 @@ import { requireUser } from "@/lib/user";
 import { ItemPedido } from "@/components/ItemPedido";
 import { Noticias, NoticiasCarregando } from "@/components/Noticias";
 import { Vazio } from "@/components/Vazio";
+import { deHoje, getAniversariantes, getModo, getParabens, msgPadrao, recebeFaixa, textoDe } from "@/lib/aniversarios";
+import { CartaoAniversario, FaixaParabens } from "@/components/Parabens";
 import { IconeCaneta, IconeExterno, IconeSeta, IconeEscudo, IconeMonitor, IconeDocumento, IconePessoa, IconePredio } from "@/components/icones";
 import { getUnidade } from "@/lib/unidade";
 
@@ -67,6 +69,14 @@ export default async function Inicio() {
   const [, mesAtual, diaAtual] = hoje.split("-").map(Number);
   const fora = mural ? quemEstaFora(mural.ferias, hoje) : null;
   const aniversarios = (mural?.aniversarios || []).filter((a) => a.mes === mesAtual).sort((a, b) => a.dia - b.dia);
+  // Parabéns: só para quem tem e-mail na aba Aniversariantes e foi confirmado pelo administrador.
+  const anivHoje = deHoje((await seguro(getAniversariantes())) || [], hoje).filter(recebeFaixa);
+  const [parabens, modoParab] = anivHoje.length ? await Promise.all([getParabens().catch(() => []), getModo().catch(() => "na hora" as const)]) : [[], "na hora" as const];
+  const souAniv = anivHoje.find((a) => a.email === meuEmail);
+  const paraMim = souAniv ? parabens.filter((p) => p.data === hoje && p.para === meuEmail && p.situacao === "visivel") : [];
+  const colegasAniv = anivHoje.filter((a) => a.email !== meuEmail);
+  const padraoParab = souAniv ? await msgPadrao() : "";
+  const iniciais = (n: string) => { const w = n.replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean); return ((w[0]?.[0] || "") + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase(); };
   const urgentes = fila?.pedidos.filter((p) => p.cor === "urgente").length || 0;
   const agoraMs = Date.now();
   const proxima = dia?.audiencias.find((a) => a.start.getTime() > agoraMs);
@@ -114,6 +124,33 @@ export default async function Inicio() {
           </Link>
         </div>
       </div>
+
+      {souAniv && (
+        <FaixaParabens
+          nome={(eu.nome || souAniv.nome).split(" ")[0]}
+          dia={String(diaAtual).padStart(2, "0")}
+          mes={monthName(mesAtual).toUpperCase()}
+          texto={textoDe(souAniv, padraoParab)}
+          mensagens={paraMim.filter((p) => p.texto).map((p) => ({ id: p.id, de: p.de, texto: p.texto, quando: p.quando.slice(-5) }))}
+          semTexto={paraMim.filter((p) => !p.texto).map((p) => p.de.split(" ")[0])}
+          chave={`parabens-${hoje}`}
+        />
+      )}
+      {colegasAniv.map((a) => {
+        const meu = parabens.find((p) => p.data === hoje && p.para === a.email && p.deEmail === meuEmail);
+        return (
+          <CartaoAniversario
+            key={a.linha}
+            linha={a.linha}
+            nome={a.nome}
+            setor={a.setor}
+            iniciais={iniciais(a.nome)}
+            enviado={Boolean(meu)}
+            pendente={meu?.situacao === "pendente"}
+            modoAprovar={modoParab === "aprovar"}
+          />
+        );
+      })}
 
       <ul className="c-kpis">
         <li>
