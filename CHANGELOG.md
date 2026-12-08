@@ -2,6 +2,13 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-08 — versão 1.2
+
+- **Painel de produtividade mais visual:** faixa de meses para escolher o período (ou o ano inteiro), indicadores com minigráfico de tendência e ritmo por dia útil, barras empilhadas por mês (decisão, despacho, sentença), composição por tipo, sistema e justiça, ranking por servidor, mapa de calor servidor × mês e conferência dos dados em etiquetas. Cada gráfico tem "Ver em tabela". Paleta conferida para daltonismo.
+- O mapa de calor mostra só a equipe do **Gabinete** (setor na página Pessoas, mesmo sem minutas) e quem lançou minuta; ninguém mais.
+- Texto do painel: "só o juiz e a assessoria veem esta página".
+- **O que a unidade precisa fazer:** nada. Apps Script: **não**.
+
 ## 2026-12-08 — versão 1.1
 
 - **Pessoas** (menu, só o juiz): ficha única por pessoa na aba **Equipe** (acesso, aniversário, setor, cargo, vínculo, atribuições, quem assume na ausência, ramal, WhatsApp, foto, observação), com as férias da aba Férias; a aba **Acessos** é mantida em sincronia. Aba **Advogados** para cadastrar, editar e remover advogados locais. A página Equipe passa a ler a ficha (e não mostra mais e-mails).
