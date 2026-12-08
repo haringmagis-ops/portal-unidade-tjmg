@@ -17,7 +17,7 @@ Este guia é para você, magistrado(a) ou servidor(a), que quer o portal na sua 
 
 1. **Converse com a TI do TJMG** sobre o uso de contas externas (Google, GitHub, Vercel) para o portal da unidade.
 2. **Sigilo:** o portal guarda só número de processo e tipo de ato. Nunca peças, documentos ou dados de partes.
-3. Tenha um **computador** com o **aplicativo Claude para desktop** instalado (é nele que o Claude usa o navegador por você) e uma assinatura que permita skills.
+3. Tenha um **computador** com o **aplicativo Claude para desktop** instalado: é nele que o Claude usa o navegador por você.
 
 ## O que você vai precisar informar ao Claude
 
@@ -46,11 +46,14 @@ Separe antes; o Claude vai pedir tudo de uma vez:
 
 ## Como pedir ao Claude
 
-Depois de adicionar a skill **portal-unidade-tjmg** ao seu Claude (Configurações › Capacidades › Skills › enviar o arquivo `.skill` ou a pasta), abra uma conversa no aplicativo para desktop e escreva:
+1. Instale o **aplicativo Claude para desktop** (claude.ai/download) e entre na sua conta.
+2. Abra uma conversa nova e cole esta frase:
 
-> Quero instalar o Portal da Unidade TJMG na minha vara.
+> Leia o roteiro em https://raw.githubusercontent.com/portal-unidade-tjmg/portal-unidade-tjmg/main/docs/ROTEIRO-DO-AGENTE.md e me conduza, passo a passo, na instalação do Portal da Unidade TJMG na minha vara.
 
-Se preferir sem a skill: envie esta pasta ao Claude e peça para ele seguir `docs/ROTEIRO-DO-AGENTE.md`.
+Pronto: o Claude lê o roteiro sempre na versão mais nova e conduz o resto. Não é preciso criar projeto nem instalar nada além do aplicativo.
+
+*Opcional:* quem quiser pode adicionar a skill `portal-unidade-tjmg` (pasta `skill/` deste repositório) em Configurações › Capacidades › Skills; aí basta dizer "quero instalar o Portal da Unidade TJMG".
 
 ## Depois que estiver no ar
 
