@@ -11,8 +11,8 @@ Você vai instalar o portal para uma pessoa que **não sabe programar**. Ela só
 
 O processo muda com o tempo e a fonte de verdade é o repositório-modelo. Leia, nesta ordem:
 
-1. https://raw.githubusercontent.com/haringmagis-ops/portal-unidade-tjmg/main/docs/ROTEIRO-DO-AGENTE.md — **siga este roteiro**.
-2. https://raw.githubusercontent.com/haringmagis-ops/portal-unidade-tjmg/main/CHANGELOG.md — para saber a versão atual e se há passos novos.
+1. https://raw.githubusercontent.com/portal-unidade-tjmg/portal-unidade-tjmg/main/docs/ROTEIRO-DO-AGENTE.md — **siga este roteiro**.
+2. https://raw.githubusercontent.com/portal-unidade-tjmg/portal-unidade-tjmg/main/CHANGELOG.md — para saber a versão atual e se há passos novos.
 
 Se não conseguir ler os endereços acima, use a cópia `ROTEIRO-DO-AGENTE.md` que acompanha esta skill (pode estar desatualizada; avise a pessoa).
 

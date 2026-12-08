@@ -4,7 +4,7 @@
 > Este arquivo é a fonte viva do processo: a skill `portal-unidade-tjmg` o lê daqui a cada uso, então
 > melhorias feitas no repositório-modelo valem na hora para todos.
 >
-> Repositório-modelo: https://github.com/haringmagis-ops/portal-unidade-tjmg
+> Repositório-modelo: https://github.com/portal-unidade-tjmg/portal-unidade-tjmg
 
 ## Princípios
 
@@ -39,7 +39,7 @@ Abra cada site no navegador interno e conduza:
 
 ## Etapa 2 — Cópia do modelo (5 min)
 
-1. Abra https://github.com/haringmagis-ops/portal-unidade-tjmg e clique em **Use this template › Create a new repository**.
+1. Abra https://github.com/portal-unidade-tjmg/portal-unidade-tjmg e clique em **Use this template › Create a new repository**.
 2. Nome: `portal-<comarca>` (sem acento). Visibilidade: **Private**. **Create repository**.
 3. Na cópia, abra a aba **Actions** e, se aparecer, clique em **I understand my workflows, go ahead and enable them**. É o que mantém o portal atualizado com o modelo toda semana.
 
@@ -50,7 +50,7 @@ Abra cada site no navegador interno e conduza:
 3. Em **Configurações do projeto** (engrenagem): fuso horário **(GMT-03:00) São Paulo**.
 4. Crie os arquivos `Codigo.gs`, `Despachos.gs` e `Unidade.gs` (botão + › Script; o editor acrescenta `.gs`) e apague o `Código.gs` vazio. Para colar sem erro, traga o texto direto do modelo, por JavaScript na própria aba do editor:
    ```js
-   const base = 'https://raw.githubusercontent.com/haringmagis-ops/portal-unidade-tjmg/main/apps-script/';
+   const base = 'https://raw.githubusercontent.com/portal-unidade-tjmg/portal-unidade-tjmg/main/apps-script/';
    const txt = await fetch(base + 'Despachos.gs').then(r => r.text());
    monaco.editor.getModels().find(m => /* o modelo aberto do arquivo */ true).setValue(txt);
    ```

@@ -1,4 +1,4 @@
-# Mantém a cópia da unidade em dia com o modelo (haringmagis-ops/portal-unidade-tjmg).
+# Mantém a cópia da unidade em dia com o modelo (portal-unidade-tjmg/portal-unidade-tjmg).
 # Roda toda segunda-feira às 6h17 (Brasília) e pode ser disparado à mão em Actions › Atualizar do modelo › Run workflow.
 # Nada da unidade fica no código (os dados estão na planilha), então a atualização copia o modelo inteiro,
 # exceto a pasta local/ (personalizações próprias, se houver) e os próprios workflows.
@@ -14,13 +14,13 @@ permissions:
 
 jobs:
   atualizar:
-    if: github.repository != 'haringmagis-ops/portal-unidade-tjmg'
+    if: github.repository != 'portal-unidade-tjmg/portal-unidade-tjmg'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Buscar o modelo
         run: |
-          git remote add modelo https://github.com/haringmagis-ops/portal-unidade-tjmg.git
+          git remote add modelo https://github.com/portal-unidade-tjmg/portal-unidade-tjmg.git
           git fetch --depth 1 modelo main
       - name: Copiar as novidades
         run: |
