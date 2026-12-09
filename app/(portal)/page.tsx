@@ -226,17 +226,6 @@ export default async function Inicio() {
                 </tbody>
               </table>
             </div>
-            {rp && rp.total > 0 && (
-              <Link href="/pauta/preparo" className={`c-prep${rp.alerta ? " urg" : rp.total === rp.prontas ? " ok" : ""}`}>
-                <span>
-                  <b>Preparo das audiências:</b>{" "}
-                  {rp.total === rp.prontas
-                    ? `todas as ${rp.total} dos próximos 15 dias estão prontas.`
-                    : `${rp.total - rp.prontas} de ${rp.total} a conferir${rp.semResp ? `, ${rp.semResp} sem responsável` : ""}${rp.alerta ? `, ${rp.alerta} em até 7 dias` : ""}.`}
-                </span>
-                <span className="c-prep-ir">Conferir preparo</span>
-              </Link>
-            )}
           </section>
 
           {semana.length > 0 && (
@@ -350,19 +339,23 @@ export default async function Inicio() {
             </div>
           </section>
 
-          <section aria-labelledby="noticias" className="painel noticias-home">
-            <div className="painel-topo">
-              <h2 id="noticias">Notícias dos tribunais</h2>
-            </div>
-            <div className="painel-corpo">
-              <Suspense fallback={<NoticiasCarregando />}>
-                <Noticias />
-              </Suspense>
-            </div>
-          </section>
         </div>
 
         <aside className="c-lateral" aria-label="Consulta rápida">
+          {rp && rp.total > 0 && (
+            <Link href="/pauta/preparo" className="painel c-anel" aria-label={`Preparo das audiências: ${rp.prontas} de ${rp.total} prontas`}>
+              <svg width="84" height="84" viewBox="0 0 36 36" aria-hidden="true">
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#EDEDED" strokeWidth="3.5" />
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke={rp.alerta ? "#C2180A" : "#1351B4"} strokeWidth="3.5" strokeDasharray={`${Math.round((rp.prontas / rp.total) * 100)} 100`} transform="rotate(-90 18 18)" />
+                <text x="18" y="20.5" textAnchor="middle" fontSize="8" fontWeight="700" fill="#071D41">{rp.prontas}/{rp.total}</text>
+              </svg>
+              <span>
+                <b>Preparo das audiências</b>
+                <small>{rp.total === rp.prontas ? "Todas prontas" : `${rp.prontas} de ${rp.total} prontas`}{rp.alerta ? ` · ${rp.alerta} em até 7 dias` : ""}</small>
+                <em>Conferir →</em>
+              </span>
+            </Link>
+          )}
           <section aria-labelledby="sistemas" className="painel">
             <div className="painel-topo">
               <h2 id="sistemas">Sistemas</h2>
@@ -453,8 +446,20 @@ export default async function Inicio() {
             </div>
           </section>
 
+
         </aside>
       </div>
+
+      <section aria-labelledby="noticias" className="painel noticias-home noticias-largo">
+            <div className="painel-topo">
+              <h2 id="noticias">Notícias dos tribunais</h2>
+            </div>
+            <div className="painel-corpo">
+              <Suspense fallback={<NoticiasCarregando />}>
+                <Noticias />
+              </Suspense>
+            </div>
+          </section>
     </main>
   );
 }

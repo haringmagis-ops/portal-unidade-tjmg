@@ -2,6 +2,18 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-09 — versão 1.3
+
+- **Layout novo (padrão gov.br):** fonte Raleway, azul #1351B4 e azul-escuro #071D41, cartões com cantos arredondados e botões em pílula. No computador, **menu lateral** fixo (Dia a dia, Gestão, Mais); no celular e no tablet continua o botão Menu. Selo da unidade em azul.
+- **Início reorganizado:** anel do preparo das audiências no topo da coluna lateral e notícias dos tribunais na largura toda, no fim da página.
+- **Raio-X da Comarca** (menu Gestão): lê a rodada (arquivo JSON de diagnóstico da unidade) e mostra, nesta ordem, as questões críticas (recolhíveis), o painel da rodada com gráficos (andamento das frentes, quem age, com quem está o acervo), **Infância e Juventude**, **Violência doméstica**, poder público, ações coletivas, diagnóstico por unidade, as frentes de trabalho e a lista de processos com filtros. Toda barra e todo indicador abrem a lista filtrada; marcam-se processos e **atribui-se a um servidor** (uma providência por processo e um só e-mail).
+- **Faixa "Críticos agora"** no topo de todas as páginas, em uma linha, para quem vê o Raio-X.
+- **Quem vê o Raio-X:** todos os juízes (MAGISTRADO_EMAILS ou cargo "Juiz" na aba Acessos), o assessor do juiz e a Chefe de Secretaria. Atribuem: os juízes e a Chefe de Secretaria. Enviam a rodada: o juiz administrador e a Chefe de Secretaria.
+- Sigilo: nos painéis de Infância e Violência doméstica, só número, tipo, datas e ato; nunca nome ou dado de criança, adolescente, vítima, agressor ou família.
+- **O que a unidade precisa fazer:**
+  - Apps Script: **sim** — colar de novo `Despachos.gs` e publicar uma nova versão do app da Web (ação `raiox`; as abas Raio-X, Raio-X feitos e Raio-X atribuídos e a pasta privada "Raio-X da comarca (portal)" são criadas no primeiro uso).
+  - O Raio-X só aparece com dados depois que a unidade enviar a primeira rodada em `/raio-x`. O modelo ainda não traz a ferramenta que gera a rodada.
+
 ## 2026-12-08 — versão 1.2
 
 - **Painel de produtividade mais visual:** faixa de meses para escolher o período (ou o ano inteiro), indicadores com minigráfico de tendência e ritmo por dia útil, barras empilhadas por mês (decisão, despacho, sentença), composição por tipo, sistema e justiça, ranking por servidor, mapa de calor servidor × mês e conferência dos dados em etiquetas. Cada gráfico tem "Ver em tabela". Paleta conferida para daltonismo.

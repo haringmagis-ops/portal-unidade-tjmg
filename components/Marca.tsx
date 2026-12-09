@@ -1,18 +1,19 @@
 import { getUnidade } from "@/lib/unidade";
 
-/** Selo da unidade: sigla em serifa dentro de um quadrado com filete verde. */
+/** Selo da unidade: sigla em azul gov.br. */
 export function Monograma({ size = 38, claro = false, sigla = "TJ" }: { size?: number; claro?: boolean; sigla?: string }) {
-  const cor = claro ? "#E9E4DA" : "#2F5D4C";
+  const fundo = claro ? "#FFFFFF" : "#1351B4";
+  const cor = claro ? "#071D41" : "#FFFFFF";
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" className="monograma">
-      <rect x="0.75" y="0.75" width="38.5" height="38.5" fill="none" stroke={cor} strokeWidth="1.5" />
+      <rect x="0" y="0" width="40" height="40" rx="4" fill={fundo} />
       <text
         x="20"
         y="25.5"
         textAnchor="middle"
-        fontFamily="Newsreader, 'Newsreader Variable', Georgia, serif"
-        fontWeight="500"
-        fontSize={sigla.length > 2 ? "13" : "17"}
+        fontFamily="Raleway, system-ui, sans-serif"
+        fontWeight="800"
+        fontSize={sigla.length > 2 ? "12" : "15"}
         fill={cor}
       >
         {sigla}

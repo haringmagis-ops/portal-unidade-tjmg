@@ -6,7 +6,7 @@ import { getUnidade } from "@/lib/unidade";
 import type { User } from "@/lib/user";
 import { sair } from "@/app/acoes";
 
-export async function Topo({ user, nome, magistrado = false, chefia = false, admin = false, produtividade = false }: { user: User; nome?: string; magistrado?: boolean; chefia?: boolean; admin?: boolean; produtividade?: boolean }) {
+export async function Topo({ user, nome, magistrado = false, chefia = false, admin = false, produtividade = false, raioX = false }: { user: User; nome?: string; magistrado?: boolean; chefia?: boolean; admin?: boolean; produtividade?: boolean; raioX?: boolean }) {
   const u = await getUnidade();
   const papel = [magistrado ? "Juiz de Direito" : chefia ? "Chefia de Secretaria" : "", admin ? "administrador" : ""].filter(Boolean).join(", ");
   return (
@@ -49,10 +49,10 @@ export async function Topo({ user, nome, magistrado = false, chefia = false, adm
               )}
             </div>
           </details>
-          <MenuCel magistrado={magistrado} chefia={chefia} admin={admin} produtividade={produtividade} />
+          <MenuCel magistrado={magistrado} chefia={chefia} admin={admin} produtividade={produtividade} raioX={raioX} />
         </div>
       </div>
-      <Nav magistrado={magistrado} chefia={chefia} produtividade={produtividade} />
+      <Nav magistrado={magistrado} chefia={chefia} produtividade={produtividade} raioX={raioX} />
     </header>
   );
 }

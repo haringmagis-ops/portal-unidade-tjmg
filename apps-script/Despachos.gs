@@ -71,6 +71,7 @@ function doPost(e) {
   if (p.acao === 'parabens') return json_(parabens_(p));
   if (p.acao === 'pessoa') return json_(pessoa_(p));
   if (p.acao === 'advogado') return json_(advogado_(p));
+  if (p.acao === 'raiox') return json_(raiox_(p));
   if (p.acao === 'produtividade') return json_(produtividade_(p));
   return json_({ erro: 'ação desconhecida' });
 }
@@ -1390,4 +1391,110 @@ function produtividade_(p) {
   const res = { ok: true, ano: ano, geradoEm: agoraTxt_(), meses: meses, duplicadas: duplicadas, avisos: avisos };
   try { cache.put('produtividade_' + id, JSON.stringify(res), 600); } catch (e) { /* grande demais para o cache: segue sem */ }
   return res;
+}
+
+
+/* ====================== Raio-X da comarca ======================
+ * Rodadas do JSON da skill "painel-saude-comarca". O arquivo fica numa pasta privada do Drive (não é compartilhada);
+ * a aba "Raio-X" registra cada rodada e a aba "Raio-X feitos" guarda o que a equipe marcou como feito.
+ *   publicar: { json, por, dataCorte, validoAte, versao, frentes, itens }
+ *   ler:      { id }  -> { ok, json }
+ *   feito:    { rodada, chave, feito, por }
+ */
+const RAIOX_COLS = ['ID do arquivo', 'Data de corte', 'Válida até', 'Enviada em', 'Enviada por', 'Versão', 'Frentes', 'Itens', 'Situação'];
+const RAIOX_ATRIB_COLS = ['ID da rodada', 'Chave', 'Para', 'Prazo', 'Urgente', 'Atribuído por', 'Em', 'ID da providência'];
+const RAIOX_FEITOS_COLS = ['ID da rodada', 'Chave', 'Marcado por', 'Em'];
+
+function pastaRaiox_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('PASTA_RAIOX');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (err) { /* pasta apagada: cria outra */ } }
+  const p = DriveApp.createFolder('Raio-X da comarca (portal)');
+  props.setProperty('PASTA_RAIOX', p.getId());
+  return p;
+}
+
+function abaRaiox_(nome, cols) {
+  const ss = planilhaMural_();
+  let aba = ss.getSheetByName(nome);
+  if (!aba) {
+    aba = ss.insertSheet(nome);
+    aba.appendRow(cols);
+    aba.setFrozenRows(1);
+  }
+  return aba;
+}
+
+function raiox_(p) {
+  if (p.op === 'ler') {
+    const ids = idsRaiox_();
+    if (ids.indexOf(String(p.id || '')) < 0) return { erro: 'Rodada não encontrada.' };
+    try { return { ok: true, json: DriveApp.getFileById(p.id).getBlob().getDataAsString('UTF-8') }; }
+    catch (err) { return { erro: 'Arquivo da rodada indisponível.' }; }
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (p.op === 'publicar') {
+      const texto = String(p.json || '');
+      if (!texto || texto.length > 4 * 1024 * 1024) return { erro: 'Arquivo vazio ou grande demais.' };
+      let D;
+      try { D = JSON.parse(texto); } catch (err) { return { erro: 'O arquivo não é um JSON válido.' }; }
+      if (!D || !Array.isArray(D.recortes) || !D.listas) return { erro: 'O arquivo não tem o formato da rodada do raio-x.' };
+      const corte = String(p.dataCorte || '').slice(0, 10);
+      const nome = 'dados-painel-' + (corte || 'sem-data') + '-enviado-' + Utilities.formatDate(new Date(), DESP.TZ, 'yyyyMMdd-HHmm') + '.json';
+      const arq = pastaRaiox_().createFile(nome, texto, 'application/json');
+      abaRaiox_('Raio-X', RAIOX_COLS).appendRow([arq.getId(), corte, String(p.validoAte || '').slice(0, 10), agoraTxt_(), String(p.por || ''),
+        String(p.versao || '1'), Number(p.frentes) || 0, Number(p.itens) || 0, 'publicada']);
+      return { ok: true, id: arq.getId() };
+    }
+    if (p.op === 'feito') {
+      if (idsRaiox_().indexOf(String(p.rodada || '')) < 0) return { erro: 'Rodada não encontrada.' };
+      const chave = String(p.chave || '').slice(0, 120);
+      if (!chave) return { erro: 'Item inválido.' };
+      const aba = abaRaiox_('Raio-X feitos', RAIOX_FEITOS_COLS);
+      const n = aba.getLastRow() - 1;
+      const v = n > 0 ? aba.getRange(2, 1, n, 2).getDisplayValues() : [];
+      const i = v.findIndex(function (r) { return r[0] === p.rodada && r[1] === chave; });
+      if (p.feito && i < 0) aba.appendRow([p.rodada, chave, String(p.por || ''), agoraTxt_()]);
+      if (!p.feito && i >= 0) aba.deleteRow(i + 2);
+      return { ok: true };
+    }
+    if (p.op === 'atribuir') {
+      // Cria uma providência por processo (origem "Raio-X da comarca") e manda UM e-mail ao servidor com a lista.
+      if (idsRaiox_().indexOf(String(p.rodada || '')) < 0) return { erro: 'Rodada não encontrada.' };
+      const itens = Array.isArray(p.itens) ? p.itens.slice(0, 300) : [];
+      if (!p.para || !itens.length) return { erro: 'Dados incompletos.' };
+      const prov = abaProv_('Providências', PROV_COLS);
+      const hist = abaProv_('Providências – histórico', PROV_HIST_COLS);
+      const atr = abaRaiox_('Raio-X atribuídos', RAIOX_ATRIB_COLS);
+      const agora = agoraTxt_();
+      const linhas = [], hl = [], al = [], txt = [];
+      itens.forEach(function (it) {
+        const id = Utilities.getUuid().slice(0, 8);
+        const desc = String(it.descricao || '').slice(0, 1500);
+        linhas.push([id, agora, p.por || '', p.para, String(it.processo || ''), 'Raio-X da comarca', desc, p.prazo || '', p.urgente ? 'SIM' : 'NÃO', 'pendente', '', '', '']);
+        hl.push([id, agora, p.por || '', 'pendente', 'Pedido criado pelo Raio-X da comarca']);
+        (it.chaves || []).forEach(function (k) { al.push([p.rodada, String(k).slice(0, 120), p.para, p.prazo || '', p.urgente ? 'SIM' : 'NÃO', p.por || '', agora, id]); });
+        txt.push('• ' + (it.processo || '') + '\n  ' + desc);
+      });
+      prov.getRange(prov.getLastRow() + 1, 1, linhas.length, linhas[0].length).setValues(linhas);
+      hist.getRange(hist.getLastRow() + 1, 1, hl.length, hl[0].length).setValues(hl);
+      if (al.length) atr.getRange(atr.getLastRow() + 1, 1, al.length, al[0].length).setValues(al);
+      const avisado = avisarProv_(p.para,
+        (p.urgente ? 'URGENTE – ' : '') + linhas.length + (linhas.length === 1 ? ' providência pedida' : ' providências pedidas') + ' por ' + (p.por || 'o juiz') + ' – Raio-X da comarca',
+        (p.por || 'O juiz') + ' pediu ' + (linhas.length === 1 ? 'uma providência' : linhas.length + ' providências') + ' a você pelo Raio-X da comarca.' +
+        (p.prazo ? '\nPrazo: ' + dataBr_(p.prazo) : '') + (p.obs ? '\nObservação: ' + p.obs : '') + '\n\n' + txt.join('\n\n'));
+      return { ok: true, criadas: linhas.length, avisado: avisado };
+    }
+    return { erro: 'Operação desconhecida.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function idsRaiox_() {
+  const aba = abaRaiox_('Raio-X', RAIOX_COLS);
+  const n = aba.getLastRow() - 1;
+  return n > 0 ? aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
 }

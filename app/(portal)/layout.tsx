@@ -4,7 +4,11 @@ import { Marca } from "@/components/Marca";
 import { SISTEMAS } from "@/lib/conteudo";
 import { requireUser } from "@/lib/user";
 import { googleConfigured } from "@/lib/config";
-import { paineisProdutividade, perfil } from "@/lib/papel";
+import { acessoRaioX, paineisProdutividade, perfil } from "@/lib/papel";
+import { Lateral } from "@/components/Lateral";
+import { FaixaCriticos } from "@/components/FaixaCriticos";
+import { rodadaAtual } from "@/lib/raiox";
+import { criticos, type Critico } from "@/lib/raiox-modelo";
 import { getUnidade } from "@/lib/unidade";
 
 export const dynamic = "force-dynamic";
@@ -14,10 +18,21 @@ export default async function PortalLayout({ children }: { children: React.React
   const u = await getUnidade();
   const papeis = await perfil(user).catch(() => ({ nome: user.name, magistrado: false, chefia: false, admin: false }));
   const prod = await paineisProdutividade(user).catch(() => ({ gabinete: false, secretaria: false, oficiais: false }));
+  const rx = await acessoRaioX(user).catch(() => ({ ver: false, enviar: false, atribuir: false }));
+  // Faixa "Críticos agora": só para quem vê o Raio-X (juízes, assessor do juiz e Chefe de Secretaria).
+  let crit: Critico[] = [];
+  let corte = "";
+  if (rx.ver) {
+    const atual = await rodadaAtual().catch(() => undefined);
+    if (atual) { crit = criticos(atual.modelo); corte = (atual.modelo.dataCorte || "").split("-").reverse().join("/"); }
+  }
+  const papel = [papeis.magistrado ? "Juiz de Direito" : papeis.chefia ? "Chefia de Secretaria" : "", papeis.admin ? "administrador" : ""].filter(Boolean).join(", ");
   return (
-    <>
+    <div className="casca">
       <a href="#conteudo" className="skip">Pular para o conteúdo</a>
-      <Topo user={user} nome={papeis.nome} magistrado={papeis.magistrado} chefia={papeis.chefia} admin={papeis.admin} produtividade={prod.gabinete || prod.secretaria || prod.oficiais} />
+      <Lateral sigla={u.sigla} titulo={u.nomeCurto} sub={u.comarca ? `Comarca de ${u.comarca}` : "Portal dos Servidores"} nome={papeis.nome || user.name} papel={papel ? papel.charAt(0).toUpperCase() + papel.slice(1) : ""} magistrado={papeis.magistrado} chefia={papeis.chefia} admin={papeis.admin} produtividade={prod.gabinete || prod.secretaria || prod.oficiais} raioX={rx.ver} />
+      <div className="casca-main">
+      <Topo user={user} nome={papeis.nome} magistrado={papeis.magistrado} chefia={papeis.chefia} admin={papeis.admin} produtividade={prod.gabinete || prod.secretaria || prod.oficiais} raioX={rx.ver} />
       {(user.demo || !googleConfigured) && (
         <div className="faixa-demo" role="note">
           <div>
@@ -25,6 +40,9 @@ export default async function PortalLayout({ children }: { children: React.React
             {!googleConfigured ? "Pauta, fila e mural mostram dados de exemplo até a conexão com o Google ser feita." : ""}
           </div>
         </div>
+      )}
+      {crit.length > 0 && (
+        <FaixaCriticos criticas={crit.filter((c) => c.st === "critico").length} serias={crit.filter((c) => c.st === "serio").length} corte={corte} />
       )}
       <div id="conteudo">{children}</div>
       <footer className="rodape">
@@ -55,6 +73,7 @@ export default async function PortalLayout({ children }: { children: React.React
           </nav>
         </div>
       </footer>
-    </>
+      </div>
+    </div>
   );
 }

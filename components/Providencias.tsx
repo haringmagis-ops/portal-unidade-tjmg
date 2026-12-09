@@ -41,7 +41,7 @@ const VERBO: Record<string, string> = {
 };
 const br = (ymd: string) => (ymd ? ymd.split("-").reverse().join("/") : "");
 
-export function FormProvidencia({ equipe, inicial, aoSalvar }: { equipe: string[]; inicial?: ProvView; aoSalvar?: () => void }) {
+export function FormProvidencia({ equipe, inicial, aoSalvar, sugestao }: { equipe: string[]; inicial?: ProvView; aoSalvar?: () => void; sugestao?: { para?: string; processo?: string; origem?: string; descricao?: string; prazo?: string } }) {
   const [estado, acao, enviando] = useActionState<EstadoProv, FormData>(pedirProvidencia, {});
   const form = useRef<HTMLFormElement>(null);
   const ultimo = useRef(0);
@@ -54,6 +54,7 @@ export function FormProvidencia({ equipe, inicial, aoSalvar }: { equipe: string[
     }
   }, [estado, inicial, aoSalvar]);
   const i = inicial;
+  const sg = inicial ? undefined : sugestao;
   return (
     <form
       ref={form}
@@ -69,30 +70,30 @@ export function FormProvidencia({ equipe, inicial, aoSalvar }: { equipe: string[
       {i && <input type="hidden" name="id" value={i.id} />}
       <label className="campo">
         <span className="rot">Para quem</span>
-        <select name="para" className="ent" defaultValue={i?.para || ""} required>
+        <select name="para" className="ent" defaultValue={i?.para || sg?.para || ""} required>
           <option value="" disabled>Escolha o colaborador</option>
           {equipe.map((n) => <option key={n}>{n}</option>)}
         </select>
       </label>
       <label className="campo">
         <span className="rot">Processo <span className="opc">opcional</span></span>
-        <input name="processo" className="ent proc-ent" inputMode="numeric" maxLength={40} defaultValue={i?.processo} placeholder="0000000-00.0000.8.13.0000" />
+        <input name="processo" className="ent proc-ent" inputMode="numeric" maxLength={40} defaultValue={i?.processo ?? sg?.processo} placeholder="0000000-00.0000.8.13.0000" />
       </label>
       <label className="campo">
         <span className="rot">Origem <span className="opc">opcional</span></span>
-        <select name="origem" className="ent" defaultValue={i?.origem || ""}>
+        <select name="origem" className="ent" defaultValue={i?.origem || sg?.origem || ""}>
           <option value="">—</option>
           {ORIGENS.map((o) => <option key={o}>{o}</option>)}
         </select>
       </label>
       <label className="campo comp-inteiro">
         <span className="rot">Providência</span>
-        <textarea name="descricao" className="ent" rows={3} maxLength={2000} required defaultValue={i?.descricao}
+        <textarea name="descricao" className="ent" rows={3} maxLength={2000} required defaultValue={i?.descricao ?? sg?.descricao}
           placeholder="Ex.: certificar se o ofício ao INSS foi respondido e, se não, reiterar com prazo de 10 dias." />
       </label>
       <label className="campo">
         <span className="rot">Prazo <span className="opc">opcional</span></span>
-        <input type="date" name="prazo" className="ent" defaultValue={i?.prazo} />
+        <input type="date" name="prazo" className="ent" defaultValue={i?.prazo ?? sg?.prazo} />
       </label>
       <label className="campo prov-urg">
         <input type="checkbox" name="urgente" value="1" defaultChecked={i?.urgente} />

@@ -60,6 +60,27 @@ export async function perfil(u: User): Promise<{ nome: string; magistrado: boole
 }
 
 /**
+ * Raio-X da comarca.
+ * - Veem: todo juiz (MAGISTRADO_EMAILS ou setor "Juiz" na aba Acessos), o assessor do juiz e a Chefe de Secretaria.
+ * - Atribuem processos: os juízes e a Chefe de Secretaria.
+ * - Enviam a rodada: o juiz administrador e a Chefe de Secretaria.
+ */
+export async function acessoRaioX(u: User): Promise<{ ver: boolean; enviar: boolean; atribuir: boolean }> {
+  if (ehAdmin(u)) return { ver: true, enviar: true, atribuir: true };
+  if (DEMO_COMO) return { ver: false, enviar: false, atribuir: false };
+  if (demoMode || u.demo) return { ver: true, enviar: true, atribuir: true };
+  if (await ehMagistrado(u)) return { ver: true, enviar: false, atribuir: true };
+  const { getFichas } = await import("./pessoas");
+  const e = u.email.toLowerCase();
+  const f = (await getFichas().catch(() => [])).find((x) => x.email === e);
+  const linha = (await acessos()).find((l) => l.email === sem(e));
+  const assessorJuiz = Boolean(f && /^assessor/i.test(f.perfil) && /^gabinete$/i.test(f.setor) && !f.subsetor);
+  const cargo = `${f?.cargo || ""} ${f?.perfil || ""} ${linha?.setor || ""}`;
+  const chefeSec = /chefe de secretaria/i.test(cargo);
+  return { ver: assessorJuiz || chefeSec, enviar: chefeSec, atribuir: chefeSec };
+}
+
+/**
  * Quem vê cada painel de produtividade.
  * - Gabinete: juiz titular (administrador) e assessor do juiz.
  * - Secretaria: juiz, Chefe de Secretaria e assessor do juiz.

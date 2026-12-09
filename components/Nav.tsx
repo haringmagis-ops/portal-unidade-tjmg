@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { IconeAbaixo, IconeMenu } from "./icones";
 
-const ITENS = [
+export const ITENS = [
   { href: "/", nome: "Início" },
   { href: "/pauta", nome: "Pauta" },
   { href: "/assinaturas", nome: "Assinaturas" },
@@ -13,7 +13,7 @@ const ITENS = [
   { href: "/prioridades", nome: "OAB" },
   { href: "/numeros", nome: "Números" },
 ];
-const MAIS = [
+export const MAIS = [
   { href: "/pauta/preparo", nome: "Preparo das audiências" },
   { href: "/orientacoes", nome: "Orientações" },
   { href: "/modelos", nome: "Modelos" },
@@ -31,7 +31,7 @@ function useAtivo() {
 }
 
 /** Faixa de navegação (computador e tablet). */
-export function Nav({ magistrado = false, chefia = false, produtividade = false }: { magistrado?: boolean; chefia?: boolean; produtividade?: boolean }) {
+export function Nav({ magistrado = false, chefia = false, produtividade = false, raioX = false }: { magistrado?: boolean; chefia?: boolean; produtividade?: boolean; raioX?: boolean }) {
   const ativo = useAtivo();
   const mais = useRef<HTMLDetailsElement>(null);
   const maisAtivo = MAIS.some((i) => ativo(i.href));
@@ -61,6 +61,11 @@ export function Nav({ magistrado = false, chefia = false, produtividade = false 
               Chefia
             </Link>
           )}
+          {raioX && (
+            <Link href="/raio-x" className="nav-mag" aria-current={ativo("/raio-x") ? "page" : undefined}>
+              Raio-X
+            </Link>
+          )}
           {produtividade && (
             <Link href="/produtividade" className="nav-mag" aria-current={ativo("/produtividade") ? "page" : undefined}>
               Produtividade
@@ -78,7 +83,7 @@ export function Nav({ magistrado = false, chefia = false, produtividade = false 
 }
 
 /** Botão "Menu" do celular, com todas as seções. */
-export function MenuCel({ magistrado = false, chefia = false, admin = false, produtividade = false }: { magistrado?: boolean; chefia?: boolean; admin?: boolean; produtividade?: boolean }) {
+export function MenuCel({ magistrado = false, chefia = false, admin = false, produtividade = false, raioX = false }: { magistrado?: boolean; chefia?: boolean; admin?: boolean; produtividade?: boolean; raioX?: boolean }) {
   const ativo = useAtivo();
   const ref = useRef<HTMLDetailsElement>(null);
   const todos = [
@@ -86,6 +91,7 @@ export function MenuCel({ magistrado = false, chefia = false, admin = false, pro
     ...MAIS,
     ...(chefia ? [{ href: "/chefia", nome: "Chefia" }] : []),
     ...(admin ? [{ href: "/pessoas", nome: "Pessoas" }] : []),
+    ...(raioX ? [{ href: "/raio-x", nome: "Raio-X" }] : []),
     ...(produtividade ? [{ href: "/produtividade", nome: "Produtividade" }] : []),
     ...(magistrado ? [{ href: "/magistrado", nome: "Magistrado" }] : []),
   ];
