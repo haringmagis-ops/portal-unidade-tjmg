@@ -1,0 +1,183 @@
+/* =====================================================================
+   Visual "rede social" (versão 1.3 do modelo, 09/12/2026).
+   Creme, terracota e verde; títulos em Bricolage Grotesque, texto em
+   Figtree; cartões brancos de cantos largos, sem sombra; menu no topo
+   em todas as larguras (sem menu lateral). Carregado depois de
+   tema-gov.css: só sobrepõe aparência, não muda nenhuma função.
+   ===================================================================== */
+:root {
+  --creme: #F6F1E9;
+  --mist: #F6F1E9;
+  --line: #E3D8C8;
+  --line-soft: #F0E8DC;
+  --field: #D9C6AD;
+  --ink: #2A211B;
+  --ink-2: #4D4036;
+  --slate: #6A5A4C;
+  --petrol: #B4532A;
+  --petrol-dark: #2A211B;
+  --petrol-tint: #FBE6D9;
+  --terra: #B4532A;
+  --urgent: #C0392B;
+  --amber: #7A5C00;
+  --amber-tint: #F6ECD2;
+  --c-verde: #2F5D4C;
+  --c-azul: #1D4F8F;
+  --c-vinho: #8E2F24;
+  --c-ouro: #A9781F;
+  --gov-escuro: #2A211B;
+  --gov-sombra: none;
+  --gov-raio: 20px;
+  --rede-verde: #2F5D4C;
+  --rede-verde-tint: #E7EFEA;
+  --serifa: "Bricolage Grotesque", system-ui, sans-serif;
+  --sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body { background: var(--creme); font-family: var(--sans); color: var(--ink); }
+h1, h2, h3, h1.titulo, h1.titulo-sm, h1.titulo-md { font-family: var(--serifa); font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+h1.titulo, h1.titulo-sm, h1.titulo-md, .pagina > :first-child h1.titulo-sm { font-weight: 800; }
+:focus-visible { outline: 3px solid #D9B45A; outline-offset: 2px; }
+a { color: var(--petrol); }
+
+/* ---------------- cabeçalho: menu no topo em todas as larguras ---------------- */
+.faixa-tj { background: var(--creme); color: var(--slate); border-bottom: 1px solid var(--line-soft); }
+.topo { background: var(--creme); box-shadow: none; border-bottom: 1px solid #DCCBB3; }
+.marca-nome { font-family: var(--serifa); color: var(--ink); font-weight: 700; }
+.busca { border-radius: 100em; border-color: var(--field); background: #fff; }
+.avatar { background: var(--petrol); color: #FFF7EC; }
+.nav a { color: var(--slate); font-weight: 500; }
+.nav a:hover { color: var(--ink); }
+.nav a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom: 2px solid var(--petrol); }
+.nav a.nav-mag { color: var(--petrol); }
+.menu-user > div, .menu-cel > div, .nav-mais > div { border-radius: 16px; box-shadow: 0 8px 28px rgba(42, 33, 27, .14); }
+.menu-cel > summary { border-color: var(--ink); color: var(--ink); }
+.faixa-demo { background: var(--amber-tint); color: #5A4410; }
+
+@media (min-width: 1100px) {
+  .casca { display: block; background: var(--creme); }
+  .casca-main { background: var(--creme); }
+  .lateral { display: none !important; }
+  .topo .nav, .topo .marca-link, .topo .quem-topo { display: revert !important; }
+  .topo .nav { display: block !important; }
+  .topo .menu-cel { display: none !important; }
+  .topo-in { justify-content: space-between; }
+  .faixa-tj > div, .topo-in, .faixa-crit > div { max-width: var(--max); }
+}
+
+/* ---------------- faixa "Críticos agora" ---------------- */
+.faixa-crit { background: transparent; border-bottom: 0; padding: 14px 32px 0; }
+.faixa-crit > .fc-linha { max-width: var(--max); margin: 0 auto; padding: 12px 18px; background: #FBE6D9; border: 1px solid #F0C9B0; border-radius: 14px; }
+.fc-ponto { background: var(--urgent); }
+.fc-ponto.serio { background: #D9B45A; }
+.fc-n.critico { color: #8E2F24; }
+.fc-ir { color: #8E2F24; }
+@media (max-width: 760px) { .faixa-crit { padding: 12px 18px 0; } }
+
+/* ---------------- títulos de página e faixa do início ---------------- */
+.pagina > :first-child:has(h1.titulo-sm) { background: transparent; border-bottom: 0; }
+.pagina > :first-child h1.titulo-sm { color: var(--ink); font-size: 40px; line-height: 1.05; }
+.faixa-hero { background: transparent; color: var(--ink); }
+.faixa-hero .saudacao { color: var(--slate); }
+.faixa-hero h1, .faixa-hero .titulo { color: var(--ink); }
+.oab-atalho { background: var(--ink); border-radius: 100em; }
+.oab-atalho:hover { background: #4D4036; }
+
+/* ---------------- superfícies ---------------- */
+.painel, .c-kpi, .cartao, .cartao-t, .num-cartao, .mag-resumo a, .rapido a, .c-sis-item,
+.prior, .equipe, .prep, .pv-kpis > *, .prod-kpis > *, .porta, .link-item, .diretriz, .hip-opcao, .pes-item {
+  border-radius: var(--gov-raio) !important;
+}
+.painel, .c-kpi, .cartao, .cartao-t, .num-cartao, .mag-resumo a { border: 0 !important; box-shadow: none; background: #fff; }
+.painel-topo { border-bottom: 1px solid var(--line-soft); }
+.painel-topo h2 { font-family: var(--serifa); font-size: 19px; }
+.painel-topo > a, .painel-pe a, .regua .mais-link, .sec-topo .mais-link { color: var(--petrol) !important; }
+.painel-pe { border-top: 1px solid var(--line-soft); }
+.c-kpi:hover, .c-anel:hover { box-shadow: 0 0 0 1.5px var(--field); }
+.c-kpi-v { font-family: var(--serifa); font-weight: 800; color: var(--ink); }
+.c-kpi.atencao .c-kpi-v { color: #A9781F; }
+.c-kpi.urg .c-kpi-v { color: var(--urgent); }
+.c-titulo { font-family: var(--serifa); font-weight: 800; color: var(--ink); font-size: 44px; letter-spacing: -0.02em; }
+.c-selo { font-family: var(--serifa); border-radius: 9px; background: var(--petrol); color: #FFF7EC; }
+.c-sis-item { background: #fff; border-color: var(--line-soft); }
+.c-sis-item:hover { border-color: var(--petrol); }
+.c-anel b { font-family: var(--serifa); color: var(--ink); }
+.c-anel em { color: var(--petrol); }
+.regua, [class*="tom-"] .regua { border-bottom: 1px solid var(--line) !important; }
+
+/* ---------------- tabelas ---------------- */
+.tabela th, .c-pauta th { background: var(--creme); color: var(--ink-2); }
+.c-pauta tr.c-grupo td { background: #FBF7F1; color: var(--slate); }
+.c-pauta tr.proxima td { background: #FBF4EC; }
+.c-pauta tr.proxima td:first-child { box-shadow: inset 3px 0 0 var(--petrol); }
+
+/* ---------------- etiquetas ---------------- */
+.etq-c.verde { background: var(--rede-verde-tint); color: var(--rede-verde); }
+.etq-c.ambar { background: var(--amber-tint); color: var(--amber); }
+.etq-c.vermelho { background: #FBE6D9; color: #8E2F24; }
+.etq-c.cinza { background: #F0E8DC; color: var(--ink-2); }
+.c-prep { background: var(--amber-tint); border-top: 1px solid #EBD9A8; }
+.c-prep:hover { background: #F1E3BC; }
+.c-prep.ok { background: var(--rede-verde-tint); }
+.c-prep.ok b { color: var(--rede-verde); }
+.c-ponto { background: var(--rede-verde); }
+
+/* ---------------- botões e campos ---------------- */
+.btn { border-radius: 100em; font-family: var(--sans); font-weight: 600; }
+.btn-principal { background: var(--ink); color: #FFF7EC; }
+.btn-principal:hover { background: #4D4036; }
+.btn-urgente { background: var(--urgent); color: #fff; }
+.btn-linha, .pagina > :first-child:has(h1.titulo-sm) .btn-linha { background: #fff; color: var(--ink); border: 1.5px solid var(--ink); }
+.btn-linha:hover, .pagina > :first-child:has(h1.titulo-sm) .btn-linha:hover { background: var(--line-soft); }
+.btn-texto { color: var(--petrol); }
+input, select, textarea { border-radius: 12px !important; border-color: var(--field); }
+input:focus, select:focus, textarea:focus { border-color: var(--petrol); }
+
+/* ---------------- rodapé ---------------- */
+.rodape { background: var(--ink); color: #D9C6AD; }
+.rodape h2 { color: #D9C6AD; }
+.rodape a { color: #FFF7EC; }
+.rx-aviso { border-radius: 16px; background: var(--amber-tint); }
+
+/* ---------------- acertos do topo ---------------- */
+.monograma rect { fill: #B4532A; rx: 9px; }
+.monograma text { fill: #FFF7EC; font-family: "Bricolage Grotesque", sans-serif; }
+.marca-clara .monograma rect { fill: #FFF7EC; }
+.marca-clara .monograma text { fill: #2A211B; }
+.topo .quem-topo { display: flex !important; flex-direction: column; }
+.nav a.nav-mag { background: #fff; color: var(--ink); border: 1.5px solid var(--field); font-weight: 600; }
+.nav a.nav-mag:hover { border-color: var(--ink); }
+.nav a.nav-mag[aria-current="page"] { background: var(--ink); color: #FFF7EC; box-shadow: none; }
+.rx-frame { border-radius: 20px; }
+
+/* ---------------- azul claro: cor de informação e consulta ----------------
+   azul = informação (pauta, compromissos, sistemas, cível, dia escolhido);
+   terracota = ação e urgência; verde = feito/ok. Botões principais e a faixa
+   de críticos não usam azul. */
+:root { --azul: #1D4F8F; --azul-tint: #DCE7F0; --azul-fundo: #EEF3F8; --t-civel: #1D4F8F; --t-despacho: #6C8DB5; }
+.painel:has(.c-pauta) .painel-topo, .comps-home .painel-topo { background: var(--azul-fundo); border-bottom-color: var(--azul-tint); border-radius: 20px 20px 0 0; }
+.painel:has(.c-pauta) .painel-topo h2, .comps-home .painel-topo h2 { color: #163E70; }
+.painel:has(.c-pauta) .painel-topo > a, .comps-home .painel-topo > a { color: var(--azul) !important; }
+.tabela th, .c-pauta th { background: var(--azul-fundo); color: #163E70; }
+.c-pauta tr.c-grupo td { background: #F5F8FB; color: var(--azul); }
+.c-sis-item { background: var(--azul-fundo); border-color: transparent; }
+.c-sis-item:hover { border-color: var(--azul); }
+.etq-c.cinza { background: var(--azul-tint); color: #163E70; }
+.cal-dia.sel { outline-color: var(--azul); }
+.cal-dia-info { background: var(--azul-fundo); }
+
+/* ---------------- tela de entrada e área da advocacia (faixa clara) ---------------- */
+.faixa-hero h1.titulo-md, .faixa-hero h1 { color: var(--ink); font-family: var(--serifa); font-weight: 800; }
+.faixa-hero .frase { color: var(--ink-2); }
+.faixa-hero .frase b { color: var(--ink); }
+.faixa-hero .saudacao { color: var(--slate); }
+.faixa-hero .saudacao::before { background: var(--petrol); }
+.porta-ic { background: var(--azul-fundo) !important; color: var(--azul) !important; }
+
+/* ---------------- linha escura no topo das caixas (dá forma aos cartões) ---------------- */
+.painel, .c-kpi, .cartao, .cartao-t, .num-cartao, .mag-resumo a, .prior, .equipe, .prep, .porta, .pes-item, .diretriz, .hip-opcao, .link-item {
+  border-top: 3px solid var(--ink) !important;
+}
+.c-kpi:hover { border-top: 3px solid var(--ink) !important; }
+.c-kpi.urg, .c-kpi.urg:hover { border-top: 3px solid var(--urgent) !important; }
+.c-kpi.atencao, .c-kpi.atencao:hover { border-top: 3px solid #A9781F !important; }
+.painel:has(.c-pauta) .painel-topo, .comps-home .painel-topo { border-radius: 17px 17px 0 0; }

@@ -8,6 +8,7 @@ import { EnviarRodada } from "@/components/RaioX";
 import { PainelRaioX } from "@/components/PainelRaioX";
 import { dataBr } from "@/lib/raiox-modelo";
 import { PAINEL_HTML } from "@/lib/raiox-painel";
+import { RAIOX_REDE } from "@/lib/raiox-rede";
 import { ehAdmin, perfil } from "@/lib/papel";
 import { atribuicoesDa, feitosDa, rodadaAtual, visaoDe } from "@/lib/raiox";
 
@@ -63,7 +64,7 @@ export default async function RaioXPagina() {
   const visao = v.podeEnviar ? (ehAdmin(u) ? "juiz" : "chefe") : v.podeProvidencia ? "juiz2" : "assessor";
   const ctx = { feitos: feitos || [], atrib: atrib || {}, equipe: equipe || [], visao, eu: eu.nome };
   const js = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
-  const srcDoc = PAINEL_HTML.replace("/*DADOS*/null", () => js(JSON.parse(texto))).replace("/*CTX*/null", () => js(ctx));
+  const srcDoc = PAINEL_HTML.replace("/*DADOS*/null", () => js(JSON.parse(texto))).replace("/*CTX*/null", () => js(ctx)).replace("</body>", () => RAIOX_REDE + "</body>");
 
   return (
     <main className="pagina rx">
