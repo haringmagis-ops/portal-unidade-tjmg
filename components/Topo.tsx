@@ -52,7 +52,7 @@ export async function Topo({ user, nome, magistrado = false, chefia = false, adm
           <MenuCel magistrado={magistrado} chefia={chefia} admin={admin} produtividade={produtividade} raioX={raioX} />
         </div>
       </div>
-      <Nav magistrado={magistrado} chefia={chefia} produtividade={produtividade} raioX={raioX} />
+      <Nav magistrado={magistrado} chefia={chefia} admin={admin} produtividade={produtividade} raioX={raioX} />
     </header>
   );
 }

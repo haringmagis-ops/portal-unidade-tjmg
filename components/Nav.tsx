@@ -31,7 +31,7 @@ function useAtivo() {
 }
 
 /** Faixa de navegação (computador e tablet). */
-export function Nav({ magistrado = false, chefia = false, produtividade = false, raioX = false }: { magistrado?: boolean; chefia?: boolean; produtividade?: boolean; raioX?: boolean }) {
+export function Nav({ magistrado = false, chefia = false, admin = false, produtividade = false, raioX = false }: { magistrado?: boolean; chefia?: boolean; admin?: boolean; produtividade?: boolean; raioX?: boolean }) {
   const ativo = useAtivo();
   const mais = useRef<HTMLDetailsElement>(null);
   const maisAtivo = MAIS.some((i) => ativo(i.href));
@@ -69,6 +69,11 @@ export function Nav({ magistrado = false, chefia = false, produtividade = false,
           {produtividade && (
             <Link href="/produtividade" className="nav-mag" aria-current={ativo("/produtividade") ? "page" : undefined}>
               Produtividade
+            </Link>
+          )}
+          {admin && (
+            <Link href="/pessoas" className="nav-mag" aria-current={ativo("/pessoas") ? "page" : undefined}>
+              Pessoas
             </Link>
           )}
           {magistrado && (
