@@ -76,6 +76,7 @@ function doPost(e) {
   if (p.acao === 'advogado') return json_(advogado_(p));
   if (p.acao === 'raiox') return json_(raiox_(p));
   if (p.acao === 'produtividade') return json_(produtividade_(p));
+  if (p.acao === 'nota') return json_(nota_(p));
   return json_({ erro: 'ação desconhecida' });
 }
 
@@ -476,6 +477,11 @@ function assinado_(p) {
     if (i < 0) {
       const iguais = vis.map(function (r, k) { return r[3].trim() === proc && r[4].trim() === ato ? k : -1; }).filter(function (k) { return k >= 0; });
       if (iguais.length === 1) i = iguais[0];
+    }
+    if (i < 0 && rec) {
+      // Pedido antigo pode ter chegado com processo/ato cortados: o horário de recebimento desempata.
+      const porRec = vis.map(function (r, k) { return r[0].trim() === rec ? k : -1; }).filter(function (k) { return k >= 0; });
+      if (porRec.length === 1) i = porRec[0];
     }
     if (i < 0) return { erro: 'Pedido não encontrado (talvez já assinado).' };
     const r = pend.getRange(i + 2, 1, 1, 9).getValues()[0];
@@ -1581,4 +1587,47 @@ function idsRaiox_() {
   const aba = abaRaiox_('Raio-X', RAIOX_COLS);
   const n = aba.getLastRow() - 1;
   return n > 0 ? aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+}
+
+
+/* ---------------- Notas pessoais (diário de prazos e anotações da Minha mesa) ---------------- */
+
+const NOTAS_COLS = ['Id', 'E-mail', 'Criada em', 'Texto', 'Prazo', 'Feita'];
+
+/** Cada um só mexe nas próprias notas: o portal manda o e-mail da sessão. */
+function nota_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const aba = abaProv_('Notas pessoais', NOTAS_COLS);
+    aba.getRange('D:E').setNumberFormat('@');
+    const email = String(p.email || '').trim().toLowerCase();
+    if (!email) return { erro: 'Sem e-mail.' };
+    if (p.op === 'criar') {
+      if (!p.texto) return { erro: 'Escreva a nota.' };
+      const id = Utilities.getUuid().slice(0, 8);
+      aba.appendRow([id, email, agoraTxt_(), String(p.texto).slice(0, 500), p.prazo || '', '']);
+      return { ok: true, id: id };
+    }
+    const n = aba.getLastRow() - 1;
+    if (n < 1) return { erro: 'Nota não encontrada.' };
+    const dados = aba.getRange(2, 1, n, 2).getDisplayValues();
+    for (let i = 0; i < n; i++) {
+      if (dados[i][0] === p.id && dados[i][1].trim().toLowerCase() === email) {
+        if (p.op === 'alternar') {
+          const cel = aba.getRange(i + 2, 6);
+          cel.setValue(cel.getDisplayValue() === 'SIM' ? '' : 'SIM');
+          return { ok: true };
+        }
+        if (p.op === 'apagar') {
+          aba.deleteRow(i + 2);
+          return { ok: true };
+        }
+        return { erro: 'Operação desconhecida.' };
+      }
+    }
+    return { erro: 'Nota não encontrada.' };
+  } finally {
+    lock.releaseLock();
+  }
 }
