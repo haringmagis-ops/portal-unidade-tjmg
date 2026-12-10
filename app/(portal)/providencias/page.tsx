@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "../mesa/mesa.css";
 import { requireUser } from "@/lib/user";
 import { perfil } from "@/lib/papel";
-import { nomesEquipe } from "@/lib/tarefas";
+import { nomesEquipe, nomesJuizes } from "@/lib/tarefas";
 import { setoresDe, setoresProvidencia } from "@/lib/pessoas";
 import { aberta, comServidor, getProvidencias, type Providencia } from "@/lib/providencias";
 import { ymd } from "@/lib/datas";
@@ -53,17 +53,18 @@ function UltimasInteracoes({ lista }: { lista: Providencia[] }) {
 
 export default async function Providencias({ searchParams }: { searchParams: Promise<{ para?: string }> }) {
   const u = await requireUser();
-  const [eu, lista, equipe, setores, meusSetores, sp] = await Promise.all([
+  const [eu, lista, equipe, setores, juizes, meusSetores, sp] = await Promise.all([
     perfil(u),
     seguro(getProvidencias()),
     nomesEquipe(),
     setoresProvidencia(),
+    nomesJuizes(),
     setoresDe(u.email),
     searchParams,
   ]);
   const hoje = ymd();
   const erro = !lista && <Vazio tom="erro">Não foi possível ler as providências agora. Tente de novo em alguns minutos.</Vazio>;
-  const destinos = new Set([...(equipe || []).map((n) => n), ...setores.map((s) => `Setor: ${s}`)]);
+  const destinos = new Set([...(equipe || []).map((n) => n), ...juizes, ...setores.map((s) => `Setor: ${s}`)]);
   const filtro = sp.para && destinos.has(sp.para) ? sp.para : "";
 
   if (eu.magistrado) {
@@ -91,7 +92,7 @@ export default async function Providencias({ searchParams }: { searchParams: Pro
         </div>
         {erro}
         <div className="mesa-main">
-          <ProvidenciasPedidas eu={eu} lista={todas} equipe={equipe} setores={setores} hoje={hoje} filtro={filtro} rota="/providencias" />
+          <ProvidenciasPedidas eu={eu} lista={todas} equipe={equipe} setores={setores} juizes={juizes} hoje={hoje} filtro={filtro} rota="/providencias" />
           <UltimasInteracoes lista={todas} />
         </div>
       </main>
@@ -125,7 +126,7 @@ export default async function Providencias({ searchParams }: { searchParams: Pro
         <section aria-labelledby="pm-tit">
           <h2 id="pm-tit" className="sec">Pedidas por mim</h2>
         </section>
-        <ProvidenciasPedidas eu={eu} lista={l} equipe={equipe} setores={setores} hoje={hoje} filtro={filtro} rota="/providencias" />
+        <ProvidenciasPedidas eu={eu} lista={l} equipe={equipe} setores={setores} juizes={juizes} hoje={hoje} filtro={filtro} rota="/providencias" />
       </div>
     </main>
   );
