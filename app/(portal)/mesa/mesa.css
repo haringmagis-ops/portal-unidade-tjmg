@@ -1,0 +1,45 @@
+/* Minha mesa — layout da prévia aprovada em 10/12/2026 (visual rede social). */
+
+.mesa-topo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px 28px; }
+.mesa-topo > div:first-child { flex: 1 1 380px; }
+.mesa-topo .sub { margin-bottom: 0; }
+
+.mesa-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; }
+.mesa-chips li { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--ink); border-radius: 14px; padding: 9px 16px; font-size: 13px; color: var(--slate); white-space: nowrap; }
+.mesa-chips li b { font-size: 22px; font-family: var(--serifa); color: var(--ink); margin-right: 7px; }
+.mesa-chips li.terra { border-top-color: var(--terra); }
+.mesa-chips li.terra b { color: var(--terra); }
+.mesa-chips li.verde { border-top-color: var(--c-verde); }
+.mesa-chips li.verde b { color: var(--c-verde); }
+.mesa-chips li.azul { border-top-color: var(--c-azul); }
+.mesa-chips li.azul b { color: var(--c-azul); }
+
+.mesa-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 28px 32px; align-items: start; }
+@media (max-width: 1020px) { .mesa-grid { grid-template-columns: minmax(0, 1fr); } }
+.mesa-main, .mesa-lado { display: grid; gap: 26px; min-width: 0; align-content: start; }
+.mesa-main section, .mesa-lado section { display: grid; gap: 12px; }
+.mesa-main .sec, .mesa-lado .sec { margin: 0; }
+.mesa-main section > .sub, .mesa-lado section > .sub { margin: -6px 0 0; }
+
+/* Cartão branco com a linha escura no topo, como o resto do site. */
+.mesa-cartao { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--ink); border-radius: var(--gov-raio, 20px); padding: 16px 20px; }
+.mesa-cartao.terra { border-top-color: var(--terra); }
+.mesa-cartao.verde { border-top-color: var(--c-verde); }
+.mesa-cartao.azul { border-top-color: var(--c-azul); }
+.mesa-cartao.cinza { background: var(--line-soft); border-top-color: var(--field); color: var(--slate); }
+.mesa-cartao .comp-topo { margin-bottom: 8px; }
+.mesa-cartao > .sub { margin: 6px 0 0; }
+
+/* As providências, dentro da mesa, também viram cartões. */
+.mesa-main .prov { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--ink); border-radius: var(--gov-raio, 20px); padding: 16px 20px; }
+.mesa-main .prov.prov-urgente { border-left: 1px solid var(--line); border-top-color: var(--urgent); padding-left: 20px; }
+.mesa-main .prov.s-cumprida { border-top-color: var(--c-verde); }
+.mesa-main details.prov-hist > .prov { border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; padding: 14px 0 0; }
+
+/* Listas compactas dos cartões (semana, carga do setor, pauta, feed). */
+.mesa-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 14px; }
+.mesa-lista li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.mesa-lista li > span:first-child { min-width: 0; }
+.mesa-lista .tn { white-space: nowrap; }
+.mesa-feed li { display: block; font-size: 13.5px; color: var(--slate); }
+.mesa-feed b { color: var(--ink); }
