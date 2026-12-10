@@ -13,7 +13,8 @@ const t = (f: FormData, k: string, max = 200) => String(f.get(k) || "").trim().s
 export async function marcarAssinado(_: EstadoAssin, f: FormData): Promise<EstadoAssin> {
   const u = await requireUser();
   if (!(await ehMagistrado(u))) return { erro: "Só o juiz pode marcar como assinado." };
-  const pedido = { recebido: t(f, "recebido", 40), processo: t(f, "processo", 60), ato: t(f, "ato", 200) };
+  // Campos longos de verdade existem (ex.: dois processos num pedido só): não cortar, senão a planilha não acha a linha.
+  const pedido = { recebido: t(f, "recebido", 40), processo: t(f, "processo", 400), ato: t(f, "ato", 500) };
   if (!pedido.processo) return { erro: "Pedido não identificado." };
   if (demoMode) return { ok: true };
   const r = await chamar<{ ok?: boolean; erro?: string }>({ acao: "assinado", ...pedido });
