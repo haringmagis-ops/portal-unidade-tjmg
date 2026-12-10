@@ -68,6 +68,11 @@ export async function agendarDespacho(p: PedidoDespacho & { prioridade?: boolean
   return chamar<{ ok?: boolean; erro?: string; inicio?: string; link?: string }>({ acao: "agendar", ...p });
 }
 
+/** Um servidor agenda o despacho em nome do advogado; a confirmação por e-mail vai para o advogado. */
+export async function agendarDespachoInterno(p: PedidoDespacho & { porServidor: string }) {
+  return chamar<{ ok?: boolean; erro?: string; inicio?: string; link?: string; modalidade?: string }>({ acao: "agendarInterno", ...p });
+}
+
 /** Dias (aaaa-mm-dd) em que o despacho é só por videoconferência (aba "Sem presencial" da planilha do mural). */
 export type DiaSemPresencial = { data: string; motivo: string };
 
