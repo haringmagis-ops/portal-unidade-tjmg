@@ -150,7 +150,10 @@ export function FormProvidencia({ equipe, setores = [], inicial, aoSalvar, suges
   );
 }
 
-export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = true, equipe = [], euNome = "", podeAssumir = false }: { p: ProvView; hoje: string; podeMover: boolean; magistrado: boolean; mostrarPara?: boolean; equipe?: string[]; euNome?: string; podeAssumir?: boolean }) {
+/** Ponto colorido de cada movimentação no fio de conversa (modo `conversa`). */
+const tomFio = (s: string) => (s === "cumprida" || s === "finalizada" ? "verde" : s === "pendente" || s === "devolvida" || s === "ajuste" || s === "cancelada" ? "terra" : "");
+
+export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = true, equipe = [], euNome = "", podeAssumir = false, conversa = false }: { p: ProvView; hoje: string; podeMover: boolean; magistrado: boolean; mostrarPara?: boolean; equipe?: string[]; euNome?: string; podeAssumir?: boolean; conversa?: boolean }) {
   const [estado, acao, enviando] = useActionState<EstadoProv, FormData>(mudarProvidencia, {});
   const [estadoI, acaoI, enviandoI] = useActionState<EstadoProv, FormData>(interagirProvidencia, {});
   const [editando, setEditando] = useState(false);
@@ -190,13 +193,23 @@ export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = 
       {mostrarPara && <div className="prov-para">Para <b>{p.para || `o setor ${p.setorDestino}`}</b>{semResponsavel && comServidor ? <span className="muted"> · ninguém assumiu ainda</span> : null}</div>}
       <div className="prov-desc">{p.descricao}</div>
       {p.processo && <div className="item-m"><span className="proc-inline">{p.processo}</span></div>}
-      {ultimoAjuste?.nota && <p className="comp-prov prov-ajuste"><b>Ajuste pedido pelo juiz:</b> {ultimoAjuste.nota}</p>}
-      {p.situacao === "cumprida" && p.resposta && <p className="comp-prov"><b>O que foi feito:</b> {p.resposta}</p>}
+      {!conversa && ultimoAjuste?.nota && <p className="comp-prov prov-ajuste"><b>Ajuste pedido pelo juiz:</b> {ultimoAjuste.nota}</p>}
+      {!conversa && p.situacao === "cumprida" && p.resposta && <p className="comp-prov"><b>O que foi feito:</b> {p.resposta}</p>}
       <div className="comp-rodape muted">
         Pedida por {p.por || "—"} em {p.em}
         {p.alteradoPor ? ` · última movimentação: ${p.alteradoPor}, ${p.alteradoEm}` : ""}
       </div>
-      {p.historico.length > 0 && (
+      {p.historico.length > 0 && conversa && (
+        <ul className="fio">
+          {p.historico.map((h, i) => (
+            <li key={i} className={tomFio(h.situacao)}>
+              <b>{(h.por || "—").split(" ").slice(0, 2).join(" ")}</b> {VERBO[h.situacao] || h.situacao} <span className="tn muted">· {h.em.slice(0, 5)} {h.em.slice(11, 16)}</span>
+              {h.nota && !/^Pedido criado/.test(h.nota) ? <span className="fio-nota">&ldquo;{h.nota}&rdquo;</span> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {p.historico.length > 0 && !conversa && (
         <details className="prov-hist">
           <summary>Histórico ({p.historico.length})</summary>
           <ol>
