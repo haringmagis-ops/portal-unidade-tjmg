@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/user";
 import { perfil } from "@/lib/papel";
 import { nomesEquipe } from "@/lib/tarefas";
+import { setoresProvidencia } from "@/lib/pessoas";
 import { getProvidencias, gravarProvidencia, ORIGENS, SITUACOES_PROV, type SituacaoProv } from "@/lib/providencias";
 
 export type EstadoProv = { ok?: boolean; erro?: string; vez?: number; avisado?: number };
@@ -14,13 +15,14 @@ function revalidar() {
 }
 
 /** Quem pediu (ou o juiz) pode conferir, reabrir, finalizar, cancelar e editar. */
-function podeConferir(eu: { nome: string; magistrado: boolean; chefia: boolean }, p: { por: string }) {
-  return eu.magistrado || (eu.chefia && p.por === eu.nome);
+function podeConferir(eu: { nome: string; magistrado: boolean }, p: { por: string }) {
+  return eu.magistrado || p.por === eu.nome;
 }
 
 function lerCampos(f: FormData) {
   return {
     para: t(f, "para", 120),
+    setor: t(f, "setor", 120),
     processo: t(f, "processo", 40),
     origem: t(f, "origem", 40),
     descricao: t(f, "descricao", 2000),
@@ -30,19 +32,20 @@ function lerCampos(f: FormData) {
 }
 
 async function validar(d: ReturnType<typeof lerCampos>) {
-  if (!d.para) return "Escolha para quem é a providência.";
-  if (!(await nomesEquipe()).includes(d.para)) return "Colaborador não encontrado na equipe.";
+  if (!d.para && !d.setor) return "Escolha um colaborador ou um setor.";
+  if (d.para && d.setor) return "Escolha um colaborador OU um setor, não os dois.";
+  if (d.para && !(await nomesEquipe()).includes(d.para)) return "Colaborador não encontrado na equipe.";
+  if (d.setor && !(await setoresProvidencia()).includes(d.setor)) return "Setor não encontrado.";
   if (!d.descricao) return "Descreva a providência.";
   if (d.origem && !(ORIGENS as readonly string[]).includes(d.origem)) return "Origem inválida.";
   if (d.prazo && !/^\d{4}-\d{2}-\d{2}$/.test(d.prazo)) return "Prazo inválido.";
   return "";
 }
 
-/** O juiz ou a chefia da secretaria pedem (ou editam) uma providência. */
+/** Qualquer servidor logado pede uma providência — a um colaborador ou a um setor inteiro. */
 export async function pedirProvidencia(antes: EstadoProv, f: FormData): Promise<EstadoProv> {
   const u = await requireUser();
   const eu = await perfil(u);
-  if (!eu.magistrado && !eu.chefia) return { erro: "Só o juiz e a chefia da secretaria podem pedir providências." };
   const d = lerCampos(f);
   const erro = await validar(d);
   if (erro) return { erro };
@@ -51,6 +54,8 @@ export async function pedirProvidencia(antes: EstadoProv, f: FormData): Promise<
     const atual = (await getProvidencias()).find((p) => p.id === id);
     if (!atual) return { erro: "Providência não encontrada. Recarregue a página." };
     if (!podeConferir(eu, atual)) return { erro: "Só quem pediu (ou o juiz) pode editar." };
+    if (atual.setorDestino) return { erro: "Providência de setor não pode ser editada; cancele e peça de novo." };
+    if (d.setor) return { erro: "Não dá para transformar em providência de setor; cancele e peça de novo." };
     const mudou: string[] = [];
     if (atual.para !== d.para) mudou.push(`destinatário: ${atual.para} → ${d.para}`);
     if (atual.descricao !== d.descricao) mudou.push("texto");
@@ -71,8 +76,8 @@ export async function pedirProvidencia(antes: EstadoProv, f: FormData): Promise<
 }
 
 /**
- * Colaborador: em andamento, cumprida (vai para a conferência do juiz).
- * Juiz: reabrir para ajuste (com observação), finalizar, cancelar.
+ * Colaborador: em andamento, cumprida (vai para a conferência de quem pediu).
+ * Quem pediu (ou o juiz): reabrir para ajuste (com observação), finalizar, cancelar.
  */
 export async function mudarProvidencia(antes: EstadoProv, f: FormData): Promise<EstadoProv> {
   const u = await requireUser();
@@ -83,7 +88,7 @@ export async function mudarProvidencia(antes: EstadoProv, f: FormData): Promise<
   if (!(situacao in SITUACOES_PROV)) return { erro: "Situação inválida." };
   const atual = (await getProvidencias()).find((p) => p.id === id);
   if (!atual) return { erro: "Providência não encontrada. Recarregue a página." };
-  const minha = atual.para === eu.nome;
+  const minha = atual.para === eu.nome || atual.responsavel === eu.nome;
   const doServidor: SituacaoProv[] = ["andamento", "cumprida"];
   const doJuiz: SituacaoProv[] = ["ajuste", "finalizada", "cancelada"];
   if (doServidor.includes(situacao)) {
@@ -96,6 +101,36 @@ export async function mudarProvidencia(antes: EstadoProv, f: FormData): Promise<
     return { erro: "Ação inválida." };
   }
   const r = await gravarProvidencia("situacao", { id, situacao, nota: nota || undefined, por: eu.nome });
+  if (!r.ok) return { erro: r.erro || "Não foi possível salvar." };
+  revalidar();
+  return { ok: true, vez: (antes.vez || 0) + 1 };
+}
+
+/**
+ * O canal da providência: assumir (fila do setor), responder (comentário no histórico)
+ * e devolver ao setor. Tudo fica visível a quem pediu, ao setor e ao magistrado.
+ */
+export async function interagirProvidencia(antes: EstadoProv, f: FormData): Promise<EstadoProv> {
+  const u = await requireUser();
+  const eu = await perfil(u);
+  const id = t(f, "id", 40);
+  const op = t(f, "op", 20);
+  const nota = t(f, "nota", 1000);
+  const atual = (await getProvidencias()).find((p) => p.id === id);
+  if (!atual) return { erro: "Providência não encontrada. Recarregue a página." };
+  if (op === "assumir") {
+    if (!atual.setorDestino) return { erro: "Esta providência já tem destinatário certo." };
+    if (atual.responsavel && atual.responsavel !== eu.nome) return { erro: `Já assumida por ${atual.responsavel}.` };
+    if (!["pendente", "andamento", "ajuste"].includes(atual.situacao)) return { erro: "Esta providência já foi cumprida ou encerrada." };
+  } else if (op === "comentar") {
+    if (!nota) return { erro: "Escreva a mensagem." };
+  } else if (op === "devolver") {
+    if (!atual.setorDestino) return { erro: "Esta providência não é de setor." };
+    if (atual.responsavel !== eu.nome && !eu.magistrado) return { erro: "Só quem assumiu (ou o juiz) pode devolver ao setor." };
+  } else {
+    return { erro: "Ação inválida." };
+  }
+  const r = await gravarProvidencia(op as "assumir" | "comentar" | "devolver", { id, nota: nota || undefined, por: eu.nome });
   if (!r.ok) return { erro: r.erro || "Não foi possível salvar." };
   revalidar();
   return { ok: true, vez: (antes.vez || 0) + 1 };
