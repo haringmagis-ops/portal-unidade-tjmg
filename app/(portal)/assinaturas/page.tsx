@@ -3,15 +3,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getFila } from "@/lib/dados";
 import { seguro } from "@/lib/seguro";
+import { ehMagistrado } from "@/lib/papel";
 import { IconeCaneta } from "@/components/icones";
 import { Vazio } from "@/components/Vazio";
+import { FilaAssinaturas } from "@/components/FilaAssinaturas";
 import { aguardando, listarConferencia } from "@/lib/conferencia";
+import "./fila.css";
 
 export const metadata: Metadata = { title: "Assinaturas" };
 
 export default async function Assinaturas() {
-  await requireUser();
-  const [fila, confs] = await Promise.all([seguro(getFila()), listarConferencia()]);
+  const u = await requireUser();
+  const [fila, confs, souJuiz] = await Promise.all([seguro(getFila()), listarConferencia(), ehMagistrado(u)]);
   const emConf = aguardando(confs).length;
   return (
     <main className="pagina">
@@ -30,52 +33,12 @@ export default async function Assinaturas() {
           <b>{emConf === 1 ? "1 pedido em conferência" : `${emConf} pedidos em conferência`}</b> com a Chefe de Secretaria. Entram nesta fila assim que forem conferidos.
         </p>
       )}
-      {!fila && <Vazio tom="erro">Não foi possível ler a fila agora. Tente de novo em alguns minutos.</Vazio>}
-      {fila?.pedidos.length === 0 && <Vazio tom="ok">Nenhum pedido pendente. Tudo assinado.</Vazio>}
-      {fila && fila.pedidos.length > 0 && (
-        <div className="tabela-rolar">
-          <table className="tabela">
-            <thead>
-              <tr>
-                <th scope="col">Urgência</th>
-                <th scope="col">Ato</th>
-                <th scope="col">Sistema</th>
-                <th scope="col">Processo</th>
-                <th scope="col">Pedido por</th>
-                <th scope="col">Recebido em</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fila.pedidos.map((p, i) => (
-                <tr key={i}>
-                  <td>
-                    <span className="linha-ponto" style={{ alignItems: "baseline" }}>
-                      <span className={`ponto ${p.cor}`} aria-hidden="true" style={{ marginTop: 0 }} />
-                      {p.urgencia}
-                    </span>
-                  </td>
-                  <td style={{ fontWeight: 600 }}>
-                    {p.ato}
-                    {(() => {
-                      const m = p.obs.match(/^(Conferido por [^.]+)\.?\s*(.*)$/);
-                      return (
-                        <>
-                          {m && <div><span className="etq-c verde">{m[1]}</span></div>}
-                          {(m ? m[2] : p.obs) && <div className="muted" style={{ fontWeight: 400, fontSize: 13 }}>{m ? m[2] : p.obs}</div>}
-                        </>
-                      );
-                    })()}
-                  </td>
-                  <td>{p.sistema}</td>
-                  <td><span className="proc">{p.processo}</span></td>
-                  <td>{p.servidor}</td>
-                  <td className="tn muted">{p.recebido}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <section aria-labelledby="fila-t">
+        <h2 id="fila-t" className="sec">Pedidos pendentes</h2>
+        {!fila && <Vazio tom="erro">Não foi possível ler a fila agora. Tente de novo em alguns minutos.</Vazio>}
+        {fila?.pedidos.length === 0 && <Vazio tom="ok">Nenhum pedido pendente. Tudo assinado.</Vazio>}
+        {fila && fila.pedidos.length > 0 && <FilaAssinaturas pedidos={fila.pedidos} comBotao={souJuiz} />}
+      </section>
     </main>
   );
 }
