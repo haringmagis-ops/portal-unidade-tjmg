@@ -36,6 +36,14 @@
 .mesa-main .prov.s-cumprida { border-top-color: var(--c-verde); }
 .mesa-main details.prov-hist > .prov { border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; padding: 14px 0 0; }
 
+/* Fila de assinaturas do magistrado: todos os pedidos pendentes numa caixa só. */
+.mesa-fila { list-style: none; margin: 0; padding: 0; display: grid; }
+.mesa-fila > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 14px 0; border-top: 1px solid var(--line-soft); }
+.mesa-fila > li:first-child { border-top: 0; padding-top: 0; }
+.mesa-fila > li:last-child { padding-bottom: 0; }
+.mesa-fila .mesa-fila-info { flex: 1 1 320px; min-width: 0; display: grid; gap: 4px; }
+.mesa-fila .comp-topo { margin: 0; }
+
 /* A página de Providências importa este arquivo e usa as mesmas caixas. */
 .mesa-main details.comp-novo .comp-form { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--terra); border-radius: var(--gov-raio, 20px); padding: 18px 22px; margin-top: 12px; }
 
@@ -44,5 +52,29 @@
 .mesa-lista li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .mesa-lista li > span:first-child { min-width: 0; }
 .mesa-lista .tn { white-space: nowrap; }
-.mesa-feed li { display: block; font-size: 13.5px; color: var(--slate); }
+.mesa-feed li { display: block; font-size: 13.5px; color: var(--slate); position: relative; padding-left: 15px; }
 .mesa-feed b { color: var(--ink); }
+.mesa-feed-rolar { max-height: 440px; overflow-y: auto; padding-right: 6px; }
+.mesa-feed-dia { font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--slate); border-bottom: 1px solid var(--line-soft); padding: 10px 0 4px; }
+.mesa-feed-dia:first-child { padding-top: 0; }
+.mesa-feed .pt { position: absolute; left: 0; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: var(--azul); }
+.mesa-feed .pt.terra { background: var(--terra); }
+.mesa-feed .pt.verde { background: var(--c-verde); }
+.mesa-feed .nota { display: block; font-size: 12.5px; color: var(--slate); font-style: italic; margin-top: 1px; }
+.mesa-feed .aberto { color: var(--terra); font-weight: 700; white-space: nowrap; }
+
+/* Canal — painel consolidado (mesa do juiz): cada pedido com o fio de conversa, agrupado por quem está com ele. */
+.mesa-grupo { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--slate); border-bottom: 1px solid var(--line-soft); padding: 6px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.mesa-grupo .mesa-grupo-alerta { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--urgent); white-space: nowrap; }
+.mesa-canal-grupo { display: grid; gap: 12px; }
+.prov .fio { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 12px; }
+.prov .fio li { position: relative; padding-left: 22px; font-size: 13.5px; color: var(--slate); }
+.prov .fio li::before { content: ""; position: absolute; left: 4px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--azul); }
+.prov .fio li.terra::before { background: var(--terra); }
+.prov .fio li.verde::before { background: var(--c-verde); }
+.prov .fio li::after { content: ""; position: absolute; left: 7px; top: 18px; bottom: -14px; width: 1px; background: var(--line); }
+.prov .fio li:last-child::after { display: none; }
+.prov .fio b { color: var(--ink); }
+.prov .fio .fio-nota { display: block; margin-top: 4px; background: var(--field); border-left: 3px solid var(--line); border-radius: 0 10px 10px 0; padding: 6px 12px; font-style: italic; color: var(--ink); }
+.mesa-encerradas > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--slate); padding: 2px 0; }
+.mesa-encerradas[open] > summary { margin-bottom: 10px; }
