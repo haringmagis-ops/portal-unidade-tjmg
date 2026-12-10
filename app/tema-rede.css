@@ -155,7 +155,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--petrol); }
    de críticos não usam azul. */
 :root { --azul: #1D4F8F; --azul-tint: #DCE7F0; --azul-fundo: #EEF3F8; --t-civel: #1D4F8F; --t-despacho: #6C8DB5; }
 /* Desde a 1.7, o cabeçalho azul vale para o site todo. */
-.painel-topo { background: var(--azul-fundo); border-bottom-color: var(--azul-tint); border-radius: 20px 20px 0 0; }
+.painel-topo { background: var(--azul-fundo); border-bottom-color: var(--azul-tint); border-radius: 17px 17px 0 0; }
 .painel-topo h2 { color: #163E70; }
 .painel-topo > a { color: var(--azul) !important; }
 h2.sec { background: var(--azul-fundo); color: #163E70; padding: 10px 16px; border-radius: 14px; }
@@ -165,7 +165,12 @@ h2.sec { background: var(--azul-fundo); color: #163E70; padding: 10px 16px; bord
 
 /* E o conteúdo de cada seção entra numa caixa branca, com a faixa azul acoplada no topo. */
 .pagina section { background: #fff; border-radius: var(--gov-raio); padding: 2px 22px 20px; }
-.pagina section > h2.sec:first-child, .pagina section > .sec-topo:first-child { margin: 0 -22px 16px; border-radius: 20px 20px 0 0; padding: 12px 22px; }
+.pagina section > h2.sec:first-child, .pagina section > .sec-topo:first-child { margin: -2px -22px 16px; border-radius: 20px 20px 0 0; padding: 12px 22px; }
+/* Cartões que já são <section> (Início, aniversários etc.): a caixa é o próprio painel — sem o acolchoado de seção, a faixa azul vai de ponta a ponta. */
+.pagina section.painel, .pagina section.prod-sec { padding: 0; }
+.parab-adm .painel > .painel-topo, .prod-sec > .painel-topo { margin-left: 0; margin-right: 0; }
+.parab-adm .painel { padding-bottom: 14px; }
+.prod-sec { padding-bottom: 16px !important; }
 /* Onde os itens já são cartões (Minha mesa e Providências), as seções continuam soltas. */
 .mesa-main section, .mesa-lado section { background: none; border-radius: 0; padding: 0; }
 .mesa-main section > h2.sec:first-child, .mesa-lado section > h2.sec:first-child { margin: 0; border-radius: 14px; padding: 10px 16px; }
