@@ -2,6 +2,11 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-10 — versão 1.7.1
+
+- **Correção visual:** nos cartões que são `<section class="painel">` (Início, aniversários, produtividade), a faixa azul do título agora preenche todo o topo do cartão — a regra das seções em caixa branca criava um acolchoado e deixava branco em volta da faixa. Também casou o raio da faixa com o canto do cartão e sumiu um fio branco de 2px acima das faixas. Só `app/tema-rede.css`.
+- **O que a unidade precisa fazer:** nada. Apps Script: **não**.
+
 ## 2026-12-10 — versão 1.7
 
 - **Títulos na faixa azul e seções em caixa branca, no site todo:** os cabeçalhos de caixa e os títulos de seção ganham a faixa azul clara (texto azul escuro, link de ação em azul) e o conteúdo de cada seção entra numa caixa branca com a faixa acoplada no topo — área do magistrado, fila de assinaturas, Chefia, Compromissos, Pauta, Preparo, Enviar aviso e o agendamento interno. Minha mesa e Providências continuam com os itens em cartões soltos. Tudo em `app/tema-rede.css`.
