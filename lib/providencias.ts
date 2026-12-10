@@ -60,6 +60,10 @@ function exemplo() {
         historico: [{ em: "06/12/2026 10:15", por: "Assessor(a) (exemplo)", situacao: "pendente", nota: "Pedido criado para o setor Secretaria/Criminal" }] },
       { ...base, id: "p5", em: "06/12/2026 11:40", por: "Servidora A (exemplo)", para: "Servidor B (exemplo)", processo: "5000777-88.2026.8.13.0000", origem: "Análise de processo", descricao: "Atualizar o cálculo do débito com os honorários fixados na sentença.", prazo: addDays(h, 3), urgente: false, situacao: "pendente",
         historico: [{ em: "06/12/2026 11:40", por: "Servidora A (exemplo)", situacao: "pendente", nota: "Pedido criado" }] },
+      { ...base, id: "p7", em: "07/12/2026 08:50", por: "Servidora A (exemplo)", para: "", setorDestino: "Juiz", processo: "0003322-70.2026.8.13.0000", origem: "Análise de processo", descricao: "Apreciar o pedido de dilação de prazo da defesa (réu solto).", prazo: addDays(h, 1), urgente: false, situacao: "pendente",
+        historico: [{ em: "07/12/2026 08:50", por: "Servidora A (exemplo)", situacao: "pendente", nota: "Pedido criado para o setor Juiz" }] },
+      { ...base, id: "p8", em: "09/12/2026 17:20", por: "Chefe de Secretaria (exemplo)", para: "Juiz(a) da unidade", processo: "5000321-09.2026.8.13.0000", origem: "Análise de processo", descricao: "Assinar o ofício 123/2026 à concessionária antes do malote de sexta.", prazo: addDays(h, 1), urgente: true, situacao: "pendente",
+        historico: [{ em: "09/12/2026 17:20", por: "Chefe de Secretaria (exemplo)", situacao: "pendente", nota: "Pedido criado" }] },
       { ...base, id: "p6", em: "08/12/2026 09:12", para: "Chefe de Secretaria (exemplo)", processo: "5000456-78.2026.8.13.0000", origem: "Análise de processo", descricao: "Fazer conclusão para decisão.", prazo: "", urgente: false,
         situacao: "finalizada", resposta: "Conclusão feita.", alteradoPor: "Juiz(a) da unidade", alteradoEm: "09/12/2026 11:55",
         historico: [
