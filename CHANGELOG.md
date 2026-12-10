@@ -2,6 +2,11 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-10 — versão 1.6
+
+- **Página de Providências no visual das caixas** (o mesmo da Minha mesa): contadores em pastilhas com a linha colorida — agora também para o servidor (fila do setor / para mim / pedidas por mim) —, cada providência num cartão branco com a linha do topo seguindo a situação (urgente em vermelho, cumprida aguardando conferência em verde), e o feed "Últimas interações" e o formulário "Nova providência" em caixas. Só visual: botões, filtros e funções exatamente como antes.
+- **O que a unidade precisa fazer:** nada. Apps Script: **não**.
+
 ## 2026-12-10 — versão 1.5
 
 - **Minha mesa** (`/mesa`, segundo item do menu): o dia de cada um numa página, por papel. Servidor: contadores em pastilhas, **"Agora — na ordem"** (as providências dele e as audiências que prepara, urgente e prazo vencido primeiro), a fila do setor e, na lateral, a "Minha semana" (prazos dos próximos 7 dias) e os pedidos que fez. Chefe de Secretaria: o mesmo, mais a **conferência antes da assinatura com os botões** e o quadro **"quem está com o quê"** (fila sem responsável e carga por pessoa — só a chefia e o juiz veem); a chefia da Contadoria (cargo "Chefe de Contadoria" na ficha) ganha o quadro do setor dela. Magistrado: tudo o que espera a decisão dele, na ordem — assinaturas por prioridade (réu preso primeiro, com o botão Assinado), providências cumpridas para conferir, despacho com advogado do dia, avisos a validar, a pauta de hoje e o feed do canal.
