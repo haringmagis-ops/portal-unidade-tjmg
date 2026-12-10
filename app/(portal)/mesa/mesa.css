@@ -78,3 +78,11 @@
 .prov .fio .fio-nota { display: block; margin-top: 4px; background: var(--field); border-left: 3px solid var(--line); border-radius: 0 10px 10px 0; padding: 6px 12px; font-style: italic; color: var(--ink); }
 .mesa-encerradas > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--slate); padding: 2px 0; }
 .mesa-encerradas[open] > summary { margin-bottom: 10px; }
+
+/* Prazos e anotações pessoais (o diário de cada um). */
+.nota-check { width: 18px; height: 18px; border: 2px solid var(--slate); border-radius: 50%; background: none; cursor: pointer; vertical-align: -4px; margin: 0 8px 0 0; padding: 0; flex: none; }
+.nota-check:hover { border-color: var(--c-verde); box-shadow: inset 0 0 0 3px var(--azul-tint); }
+.nota-vence { color: var(--urgent); font-weight: 700; white-space: nowrap; }
+.nota-form { display: grid; gap: 8px; margin-top: 12px; }
+.nota-form-linha { display: flex; gap: 8px; }
+.nota-form-linha .ent:first-child { flex: 1; min-width: 0; }
