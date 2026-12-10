@@ -2,6 +2,13 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-10 — versão 1.7
+
+- **Títulos na faixa azul e seções em caixa branca, no site todo:** os cabeçalhos de caixa e os títulos de seção ganham a faixa azul clara (texto azul escuro, link de ação em azul) e o conteúdo de cada seção entra numa caixa branca com a faixa acoplada no topo — área do magistrado, fila de assinaturas, Chefia, Compromissos, Pauta, Preparo, Enviar aviso e o agendamento interno. Minha mesa e Providências continuam com os itens em cartões soltos. Tudo em `app/tema-rede.css`.
+- **Fila de assinaturas da Minha mesa numa caixa só:** na mesa do magistrado, os pedidos pendentes viram linhas compactas numa única caixa branca (urgência, ato, quem pediu e o botão Assinado), em vez de um cartão por pedido.
+- **Canal — painel consolidado na mesa do magistrado** (no lugar do feed corrido): cada pedido do canal vira um fio de conversa com as respostas vinculadas (assumiu, comentou, cumpriu com a resposta, reabertura com o motivo), **agrupado por quem está com ele** — "Fila do setor X — sem responsável", "Com Fulana — Setor" —, um painel consolidado dos painéis dos servidores. Pendentes de finalização sempre visíveis (a cumprida aguardando conferência aparece ali com os botões Finalizar/Reabrir); encerradas dos últimos 7 dias recolhidas no fim. O "Agora" do magistrado fica com assinaturas, despacho do dia e avisos.
+- **O que a unidade precisa fazer:** nada. Apps Script: **não**.
+
 ## 2026-12-10 — versão 1.6
 
 - **Página de Providências no visual das caixas** (o mesmo da Minha mesa): contadores em pastilhas com a linha colorida — agora também para o servidor (fila do setor / para mim / pedidas por mim) —, cada providência num cartão branco com a linha do topo seguindo a situação (urgente em vermelho, cumprida aguardando conferência em verde), e o feed "Últimas interações" e o formulário "Nova providência" em caixas. Só visual: botões, filtros e funções exatamente como antes.
