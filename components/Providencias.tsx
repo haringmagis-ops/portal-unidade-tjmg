@@ -46,7 +46,7 @@ const VERBO: Record<string, string> = {
 };
 const br = (ymd: string) => (ymd ? ymd.split("-").reverse().join("/") : "");
 
-export function FormProvidencia({ equipe, setores = [], inicial, aoSalvar, sugestao }: { equipe: string[]; setores?: string[]; inicial?: ProvView; aoSalvar?: () => void; sugestao?: { para?: string; processo?: string; origem?: string; descricao?: string; prazo?: string } }) {
+export function FormProvidencia({ equipe, setores = [], juizes = [], inicial, aoSalvar, sugestao }: { equipe: string[]; setores?: string[]; juizes?: string[]; inicial?: ProvView; aoSalvar?: () => void; sugestao?: { para?: string; processo?: string; origem?: string; descricao?: string; prazo?: string } }) {
   const [estado, acao, enviando] = useActionState<EstadoProv, FormData>(pedirProvidencia, {});
   const form = useRef<HTMLFormElement>(null);
   const ultimo = useRef(0);
@@ -81,7 +81,7 @@ export function FormProvidencia({ equipe, setores = [], inicial, aoSalvar, suges
           <div className="prov-urg" style={{ display: "flex", gap: 16 }}>
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input type="radio" name="tipo-destino" checked={destino === "servidor"} onChange={() => setDestino("servidor")} />
-              <span>Um servidor</span>
+              <span>Uma pessoa</span>
             </label>
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input type="radio" name="tipo-destino" checked={destino === "setor"} onChange={() => setDestino("setor")} />
@@ -95,15 +95,22 @@ export function FormProvidencia({ equipe, setores = [], inicial, aoSalvar, suges
           <span className="rot">Para o setor</span>
           <select name="setor" className="ent" defaultValue="" required>
             <option value="" disabled>Escolha o setor</option>
-            {setores.map((s) => <option key={s}>{s}</option>)}
+            {setores.map((s) => <option key={s} value={s}>{s === "Juiz" ? "Juiz (qualquer juiz da unidade)" : s}</option>)}
           </select>
         </label>
       ) : (
         <label className="campo">
           <span className="rot">Para quem</span>
           <select name="para" className="ent" defaultValue={i?.para || sg?.para || ""} required>
-            <option value="" disabled>Escolha o colaborador</option>
-            {equipe.map((n) => <option key={n}>{n}</option>)}
+            <option value="" disabled>Escolha o destinatário</option>
+            {juizes.length > 0 ? (
+              <>
+                <optgroup label="Servidores">{equipe.map((n) => <option key={n}>{n}</option>)}</optgroup>
+                <optgroup label="Juízes">{juizes.filter((n) => !equipe.includes(n)).map((n) => <option key={n}>{n}</option>)}</optgroup>
+              </>
+            ) : (
+              equipe.map((n) => <option key={n}>{n}</option>)
+            )}
           </select>
         </label>
       )}
