@@ -2,6 +2,15 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-10 — versão 1.4
+
+- **Providências 2.0 — canal da unidade:** qualquer servidor logado pode pedir uma providência, a um colaborador **ou a um setor inteiro** (os setores vêm das fichas da página Pessoas, aba Equipe: "Setor" e "Setor/Subsetor"). A providência de setor aparece na **"Fila do meu setor"** de todos os servidores daquele setor, que recebem e-mail; qualquer um pode **Assumir** (trava a dupla execução — quem tentar depois vê "Já assumida por…"), **Responder** (comentário no histórico, a conversa da providência) ou **Devolver ao setor**. O magistrado vê contadores (em aberto, sem responsável, urgentes, para conferir), todas as providências e o feed **"Últimas interações no canal"**. Quem pediu confere a cumprida (antes só o juiz conferia).
+- **Agendar despacho em nome de um advogado:** nova página `/despachos/agendar` ("Agendar despacho (advocacia)" no menu Mais, com link na área do Magistrado). Para quando o advogado pede pelo balcão, telefone ou e-mail: a equipe escolhe um horário livre, a modalidade e informa os dados e o e-mail do advogado, que **recebe a confirmação por e-mail**; valem as mesmas regras da área da advocacia (um despacho por advogado, dias sem presencial).
+- **O que a unidade precisa fazer:**
+  - Apps Script: **sim** — colar de novo `Despachos.gs` e publicar uma nova versão do app da Web (ação `agendarInterno`; ops `assumir`, `comentar` e `devolver` e pedido a setor na ação `providencia`).
+  - Instalação feita antes desta versão: rodar **uma vez** a função `migrarProvidencias2026` (acrescenta as colunas "Setor destino" e "Responsável" na aba Providências). Instalação nova não precisa.
+  - Conferir na página **Pessoas** se cada servidor tem o **Setor** preenchido na ficha — sem setor, a pessoa não vê a fila do setor nem recebe os e-mails do setor.
+
 ## 2026-12-09 — versão 1.3
 
 - **Visual novo ("rede social"):** fundo creme, terracota para ação e urgência, verde para o que está feito e **azul claro para informação** (pauta, compromissos, sistemas, dia escolhido do calendário); títulos em Bricolage Grotesque e texto em Figtree; cartões brancos de cantos largos com **linha escura no topo**; botões em pílula; selo da unidade em terracota. **Menu no topo em todas as larguras.** O calendário de feriados mantém as cores próprias. Tela de entrada, área da advocacia e painel do Raio-X no mesmo visual. Nenhuma função muda. (Por baixo fica a camada gov.br, `tema-gov.css`; para voltar a ela, basta tirar `import "./tema-rede.css"` de `app/layout.tsx`.)
