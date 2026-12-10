@@ -15,6 +15,7 @@ export const ITENS = [
 ];
 export const MAIS = [
   { href: "/pauta/preparo", nome: "Preparo das audiências" },
+  { href: "/despachos/agendar", nome: "Agendar despacho (advocacia)" },
   { href: "/orientacoes", nome: "Orientações" },
   { href: "/modelos", nome: "Modelos" },
   { href: "/duvidas", nome: "Dúvidas" },
