@@ -21,9 +21,10 @@ import { DecisaoFoto } from "@/components/Fotos";
 import { getAudienciasPreparo, resumoPreparo, SITUACOES as SIT_PREP } from "@/lib/preparo";
 import { hm, ddmm } from "@/lib/datas";
 import { Vazio } from "@/components/Vazio";
-import { BotaoAssinado } from "@/components/BotaoAssinado";
+import { FilaAssinaturas } from "@/components/FilaAssinaturas";
 import { AvisoItem, FormAviso, type AvisoView } from "@/components/Avisos";
 import { CompromissoItem, FormCompromisso, type CompView } from "@/components/Compromissos";
+import "../assinaturas/fila.css";
 
 export const metadata: Metadata = { title: "Magistrado" };
 
@@ -146,26 +147,7 @@ export default async function Magistrado() {
         <p className="sub">Ao marcar como assinado, o pedido sai da fila e vai para a aba Assinados da planilha.</p>
         {!fila && <Vazio tom="erro">Não foi possível ler a fila agora.</Vazio>}
         {fila?.pedidos.length === 0 && <Vazio tom="ok">Nenhum pedido pendente.</Vazio>}
-        {fila && fila.pedidos.length > 0 && (
-          <div className="tabela-rolar">
-            <table className="tabela">
-              <thead>
-                <tr><th scope="col">Urgência</th><th scope="col">Ato</th><th scope="col">Processo</th><th scope="col">Pedido por</th><th scope="col"><span className="sr-only">Ação</span></th></tr>
-              </thead>
-              <tbody>
-                {fila.pedidos.map((p, i) => (
-                  <tr key={i}>
-                    <td><span className="linha-ponto" style={{ alignItems: "baseline" }}><span className={`ponto ${p.cor}`} aria-hidden="true" style={{ marginTop: 0 }} />{p.urgencia}</span></td>
-                    <td style={{ fontWeight: 600 }}>{p.ato}<div className="muted" style={{ fontWeight: 400, fontSize: 13 }}>{p.sistema}{p.obs ? ` · ${p.obs}` : ""}</div></td>
-                    <td><span className="proc">{p.processo}</span></td>
-                    <td>{p.servidor}<div className="muted tn" style={{ fontSize: 13 }}>{p.recebido}</div></td>
-                    <td><BotaoAssinado recebido={p.recebido} processo={p.processo} ato={p.ato} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {fila && fila.pedidos.length > 0 && <FilaAssinaturas pedidos={fila.pedidos} comBotao />}
       </section>
 
       <section aria-labelledby="desp">
