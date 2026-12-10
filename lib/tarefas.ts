@@ -96,6 +96,21 @@ export async function registrarMovimento(m: Movimento): Promise<{ ok?: boolean; 
 }
 
 /** Nomes da equipe (aba Acessos), para escolher o responsável. */
+/** Nomes dos juízes cadastrados (aba Acessos) — destinos possíveis de uma providência. */
+export async function nomesJuizes(): Promise<string[]> {
+  if (demoMode || !googleConfigured || !config.sheetMuralId) return ["Juiz(a) da unidade"];
+  try {
+    const rows = await readSheet(config.sheetMuralId, "Acessos!A2:C500", 300);
+    const nomes = rows
+      .filter((r) => /juiz/i.test(r[2] || "") && !/procurador/i.test(r[2] || ""))
+      .map((r) => (r[1] || "").trim())
+      .filter(Boolean);
+    return [...new Set(nomes)].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  } catch {
+    return [];
+  }
+}
+
 export async function nomesEquipe(): Promise<string[]> {
   if (demoMode || !googleConfigured || !config.sheetMuralId) {
     return ["Chefe de Secretaria (exemplo)", "Servidora A (exemplo)", "Servidora B (exemplo)", "Servidor C (exemplo)", "Servidora D (exemplo)"];
