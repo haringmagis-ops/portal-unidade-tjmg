@@ -26,7 +26,7 @@ export type Providencia = {
   id: string;
   em: string; // dd/mm/aaaa hh:mm
   por: string;
-  para: string;
+  para: string; // servidor destinatário ("" quando o destino é um setor)
   processo: string;
   origem: string;
   descricao: string;
@@ -36,10 +36,14 @@ export type Providencia = {
   resposta: string;
   alteradoPor: string;
   alteradoEm: string;
+  setorDestino: string; // "Setor" ou "Setor/Subsetor" ("" quando o destino é um servidor)
+  responsavel: string; // quem assumiu a providência do setor
   historico: Movimento[];
 };
 
-export type Movimento = { em: string; por: string; situacao: SituacaoProv | "editada"; nota: string };
+export type MovimentoExtra = "editada" | "assumida" | "comentário" | "devolvida";
+export type Movimento = { em: string; por: string; situacao: SituacaoProv | MovimentoExtra; nota: string };
+const MOV_EXTRA = ["editada", "assumida", "comentário", "devolvida"];
 
 const memoria: Providencia[] = [];
 let semeado = false;
@@ -47,11 +51,12 @@ function exemplo() {
   if (!semeado) {
     semeado = true;
     const h = ymd();
-    const base = { por: "Juiz(a) da unidade", resposta: "", alteradoPor: "", alteradoEm: "", historico: [] as Movimento[] };
+    const base = { por: "Juiz(a) da unidade", resposta: "", alteradoPor: "", alteradoEm: "", setorDestino: "", responsavel: "", historico: [] as Movimento[] };
     memoria.push(
       { ...base, id: "p1", em: "05/12/2026 14:20", para: "Chefe de Secretaria (exemplo)", processo: "5000123-45.2026.8.13.0000", origem: "Despacho com advogado", descricao: "Certificar se houve resposta do ofício ao INSS e, se não houve, reiterar com prazo de 10 dias.", prazo: addDays(h, 2), urgente: true, situacao: "pendente" },
       { ...base, id: "p2", em: "05/12/2026 16:05", para: "Servidora A (exemplo)", processo: "0002211-11.2026.8.13.0000", origem: "Audiência", descricao: "Expedir carta precatória para oitiva da testemunha que mora em Belo Horizonte.", prazo: "", urgente: false, situacao: "andamento", alteradoPor: "Servidora A (exemplo)", alteradoEm: "06/12/2026 09:10",
         historico: [{ em: "06/12/2026 09:10", por: "Servidora A (exemplo)", situacao: "andamento", nota: "" }] },
+      { ...base, id: "p4", em: "06/12/2026 10:15", por: "Assessor(a) (exemplo)", para: "", setorDestino: "Secretaria/Criminal", processo: "0001234-56.2026.8.13.0000", origem: "Análise de processo", descricao: "Expedir alvará de soltura assinado nesta data e dar baixa no BNMP.", prazo: addDays(h, 0), urgente: true, situacao: "pendente" },
       { ...base, id: "p3", em: "04/12/2026 15:40", para: "Chefe de Secretaria (exemplo)", processo: "5000999-10.2026.8.13.0000", origem: "Audiência", descricao: "Intimar a parte autora para juntar o laudo médico atualizado.", prazo: "", urgente: false,
         situacao: "cumprida", resposta: "Intimação expedida pelo DJe em 05/12.", alteradoPor: "Chefe de Secretaria (exemplo)", alteradoEm: "05/12/2026 11:02",
         historico: [
@@ -70,7 +75,7 @@ export async function getProvidencias(): Promise<Providencia[]> {
   let hist: string[][] = [];
   try {
     [rows, hist] = await Promise.all([
-      readSheet(config.sheetMuralId, "'Providências'!A2:M3000", 0),
+      readSheet(config.sheetMuralId, "'Providências'!A2:O3000", 0),
       readSheet(config.sheetMuralId, "'Providências – histórico'!A2:E20000", 0).catch(() => []),
     ]);
   } catch {
@@ -80,11 +85,11 @@ export async function getProvidencias(): Promise<Providencia[]> {
   for (const h of hist) {
     if (!h[0]) continue;
     const l = porId.get(h[0].trim()) || [];
-    l.push({ em: (h[1] || "").slice(0, 16), por: h[2] || "", situacao: ((h[3] || "").trim() === "editada" || (h[3] || "").trim() in SITUACOES_PROV ? h[3].trim() : "pendente") as Movimento["situacao"], nota: h[4] || "" });
+    l.push({ em: (h[1] || "").slice(0, 16), por: h[2] || "", situacao: (MOV_EXTRA.includes((h[3] || "").trim()) || (h[3] || "").trim() in SITUACOES_PROV ? h[3].trim() : "pendente") as Movimento["situacao"], nota: h[4] || "" });
     porId.set(h[0].trim(), l);
   }
   return rows
-    .filter((r) => r[0] && r[3])
+    .filter((r) => r[0] && (r[3] || r[13]))
     .map((r) => ({
       id: r[0].trim(),
       em: (r[1] || "").slice(0, 16),
@@ -99,6 +104,8 @@ export async function getProvidencias(): Promise<Providencia[]> {
       resposta: r[10] || "",
       alteradoPor: r[11] || "",
       alteradoEm: (r[12] || "").slice(0, 16),
+      setorDestino: (r[13] || "").trim(),
+      responsavel: (r[14] || "").trim(),
       historico: porId.get(r[0].trim()) || [],
     }));
 }
@@ -119,8 +126,8 @@ export function ordenarProv(l: Providencia[]) {
 }
 
 export async function gravarProvidencia(
-  op: "criar" | "situacao" | "editar",
-  d: Partial<Omit<Providencia, "em" | "alteradoPor" | "alteradoEm" | "historico">> & { por: string; nota?: string; anterior?: string },
+  op: "criar" | "situacao" | "editar" | "assumir" | "comentar" | "devolver",
+  d: Partial<Omit<Providencia, "em" | "alteradoPor" | "alteradoEm" | "historico">> & { por: string; nota?: string; anterior?: string; setor?: string },
 ): Promise<{ ok?: boolean; erro?: string; avisado?: number }> {
   if (demoMode || !googleConfigured || !config.sheetMuralId) {
     const lista = exemplo();
@@ -129,12 +136,38 @@ export async function gravarProvidencia(
       lista.push({
         id: Math.random().toString(36).slice(2, 10), em: agora, por: d.por, para: d.para || "", processo: d.processo || "",
         origem: d.origem || "", descricao: d.descricao || "", prazo: d.prazo || "", urgente: Boolean(d.urgente),
-        situacao: "pendente", resposta: "", alteradoPor: "", alteradoEm: "", historico: [{ em: agora, por: d.por, situacao: "pendente", nota: "Pedido criado" }],
+        situacao: "pendente", resposta: "", alteradoPor: "", alteradoEm: "", setorDestino: d.setor || "", responsavel: "",
+        historico: [{ em: agora, por: d.por, situacao: "pendente", nota: d.setor ? `Pedido criado para o setor ${d.setor}` : "Pedido criado" }],
       });
       return { ok: true, avisado: 1 };
     }
     const p = lista.find((x) => x.id === d.id);
     if (!p) return { erro: "Providência não encontrada." };
+    if (op === "assumir") {
+      if (p.responsavel && p.responsavel !== d.por) return { erro: `Já assumida por ${p.responsavel}.` };
+      p.responsavel = d.por;
+      p.situacao = "andamento";
+      p.historico.push({ em: agora, por: d.por, situacao: "assumida", nota: d.nota || "" });
+      p.alteradoPor = d.por;
+      p.alteradoEm = agora;
+      return { ok: true };
+    }
+    if (op === "comentar") {
+      p.resposta = d.nota || "";
+      p.historico.push({ em: agora, por: d.por, situacao: "comentário", nota: d.nota || "" });
+      p.alteradoPor = d.por;
+      p.alteradoEm = agora;
+      return { ok: true };
+    }
+    if (op === "devolver") {
+      if (!p.setorDestino) return { erro: "Esta providência não é de setor; para trocar o destinatário, edite o pedido." };
+      p.responsavel = "";
+      p.situacao = "pendente";
+      p.historico.push({ em: agora, por: d.por, situacao: "devolvida", nota: d.nota || "" });
+      p.alteradoPor = d.por;
+      p.alteradoEm = agora;
+      return { ok: true };
+    }
     if (op === "editar") {
       Object.assign(p, { para: d.para, processo: d.processo || "", origem: d.origem || "", descricao: d.descricao || "", prazo: d.prazo || "", urgente: Boolean(d.urgente) });
       p.historico.push({ em: agora, por: d.por, situacao: "editada", nota: d.nota || "" });
@@ -152,3 +185,4 @@ export async function gravarProvidencia(
   const r = await chamar<{ ok?: boolean; erro?: string; avisado?: number }>({ acao: "providencia", op, ...d });
   return r || { erro: "Não foi possível salvar agora. Tente de novo em alguns minutos." };
 }
+
