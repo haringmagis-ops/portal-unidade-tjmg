@@ -36,6 +36,9 @@
 .mesa-main .prov.s-cumprida { border-top-color: var(--c-verde); }
 .mesa-main details.prov-hist > .prov { border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; padding: 14px 0 0; }
 
+/* A página de Providências importa este arquivo e usa as mesmas caixas. */
+.mesa-main details.comp-novo .comp-form { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--terra); border-radius: var(--gov-raio, 20px); padding: 18px 22px; margin-top: 12px; }
+
 /* Listas compactas dos cartões (semana, carga do setor, pauta, feed). */
 .mesa-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 14px; }
 .mesa-lista li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
