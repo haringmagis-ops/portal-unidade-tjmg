@@ -2,6 +2,12 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-10 — versão 1.5
+
+- **Minha mesa** (`/mesa`, segundo item do menu): o dia de cada um numa página, por papel. Servidor: contadores em pastilhas, **"Agora — na ordem"** (as providências dele e as audiências que prepara, urgente e prazo vencido primeiro), a fila do setor e, na lateral, a "Minha semana" (prazos dos próximos 7 dias) e os pedidos que fez. Chefe de Secretaria: o mesmo, mais a **conferência antes da assinatura com os botões** e o quadro **"quem está com o quê"** (fila sem responsável e carga por pessoa — só a chefia e o juiz veem); a chefia da Contadoria (cargo "Chefe de Contadoria" na ficha) ganha o quadro do setor dela. Magistrado: tudo o que espera a decisão dele, na ordem — assinaturas por prioridade (réu preso primeiro, com o botão Assinado), providências cumpridas para conferir, despacho com advogado do dia, avisos a validar, a pauta de hoje e o feed do canal.
+- Tudo só leitura, composto do que o portal já tem; as ações (Assumir, Responder, Marcar cumprida, Conferido, Assinado) são as mesmas das páginas de origem.
+- **O que a unidade precisa fazer:** nada. Apps Script: **não**. (Vale conferir na página Pessoas se cada servidor tem o Setor preenchido — é ele que alimenta a fila do setor na mesa.)
+
 ## 2026-12-10 — versão 1.4
 
 - **Providências 2.0 — canal da unidade:** qualquer servidor logado pode pedir uma providência, a um colaborador **ou a um setor inteiro** (os setores vêm das fichas da página Pessoas, aba Equipe: "Setor" e "Setor/Subsetor"). A providência de setor aparece na **"Fila do meu setor"** de todos os servidores daquele setor, que recebem e-mail; qualquer um pode **Assumir** (trava a dupla execução — quem tentar depois vê "Já assumida por…"), **Responder** (comentário no histórico, a conversa da providência) ou **Devolver ao setor**. O magistrado vê contadores (em aberto, sem responsável, urgentes, para conferir), todas as providências e o feed **"Últimas interações no canal"**. Quem pediu confere a cumprida (antes só o juiz conferia).
