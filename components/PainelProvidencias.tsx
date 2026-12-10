@@ -69,7 +69,7 @@ export function ProvidenciasRecebidas({ eu, lista, hoje, titulo = "Em aberto" }:
 }
 
 /** Painel de quem pede: juiz (vê todas) ou quem pediu (vê as suas). */
-export function ProvidenciasPedidas({ eu, lista, equipe, setores = [], hoje, filtro, rota, comForm = true }: { eu: Eu; lista: Providencia[]; equipe: string[]; setores?: string[]; hoje: string; filtro: string; rota: string; comForm?: boolean }) {
+export function ProvidenciasPedidas({ eu, lista, equipe, setores = [], juizes = [], hoje, filtro, rota, comForm = true }: { eu: Eu; lista: Providencia[]; equipe: string[]; setores?: string[]; juizes?: string[]; hoje: string; filtro: string; rota: string; comForm?: boolean }) {
   const minhas = eu.magistrado ? lista : lista.filter((p) => p.por === eu.nome);
   const pode = (p: Providencia) => eu.magistrado || p.por === eu.nome;
   const base = filtro ? minhas.filter((p) => destinoDe(p) === filtro) : minhas;
@@ -83,7 +83,7 @@ export function ProvidenciasPedidas({ eu, lista, equipe, setores = [], hoje, fil
       {comForm && (
         <details className="comp-novo">
           <summary className="btn btn-principal">Nova providência</summary>
-          <FormProvidencia equipe={equipe} setores={setores} />
+          <FormProvidencia equipe={equipe} setores={setores} juizes={juizes} />
         </details>
       )}
 
