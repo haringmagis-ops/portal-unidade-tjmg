@@ -5,7 +5,9 @@
  *                       a aba "Config" (chave secreta lida pelo portal) e
  *                       mostra o que falta para publicar o app da Web.
  * doPost(e)           → recebe os pedidos do portal: "horarios" (lista os horários
- *                       livres) e "agendar" (grava o despacho e manda o e-mail).
+ *                       livres), "agendar" (grava o despacho e manda o e-mail) e
+ *                       "agendarInterno" (a secretaria agenda em nome do advogado,
+ *                       que recebe a confirmação por e-mail).
  */
 const DESP = {
   NOME_AGENDA: 'Despachos – Advocacia',
@@ -50,6 +52,7 @@ function doPost(e) {
   if (!chave || p.chave !== chave) return json_({ erro: 'não autorizado' });
   if (p.acao === 'horarios') return json_({ horarios: horariosLivres_() });
   if (p.acao === 'agendar') return json_(agendar_(p));
+  if (p.acao === 'agendarInterno') { p.interno = true; return json_(agendar_(p)); }
   if (p.acao === 'priorizar') return json_(priorizar_(p));
   if (p.acao === 'tarefa') return json_(tarefa_(p));
   if (p.acao === 'numeros') return json_(numeros_(p));
@@ -131,11 +134,12 @@ function agendar_(p) {
     if (isNaN(ini.getTime())) return { erro: 'Horário inválido.' };
     if (horariosLivres_().indexOf(ini.toISOString()) < 0) return { erro: 'Esse horário acabou de ser ocupado. Escolha outro.' };
     const email = String(p.email || '').trim().toLowerCase();
+    const interno = !!p.interno; // agendado pela secretaria em nome do advogado
     const cal = calDespachos_();
     const futuros = cal.getEvents(new Date(), new Date(Date.now() + 60 * 86400000))
       .filter(function (ev) { return (ev.getTag('email') || '') === email; });
     if (futuros.length) {
-      return { erro: 'Você já tem um despacho marcado para ' +
+      return { erro: (interno ? 'O advogado já tem um despacho marcado para ' : 'Você já tem um despacho marcado para ') +
         Utilities.formatDate(futuros[0].getStartTime(), DESP.TZ, "dd/MM 'às' HH:mm") + '. Só é possível ter um despacho agendado por vez.' };
     }
     const fim = new Date(ini.getTime() + DESP.MINUTOS * 60000);
@@ -146,7 +150,9 @@ function agendar_(p) {
     const LOCAL_FORUM = UNI_().endereco || 'Gabinete do juiz, no fórum';
     const titulo = (presencial ? 'Despacho presencial – ' : 'Despacho – ') + p.nome + ' (OAB ' + p.oab + ')';
     const desc = [
-      'Despacho agendado pelo portal da advocacia.',
+      interno
+        ? 'Despacho agendado pela secretaria em nome do advogado' + (p.porServidor ? ' (' + p.porServidor + ')' : '') + '.'
+        : 'Despacho agendado pelo portal da advocacia.',
       'Modalidade: ' + (presencial ? 'PRESENCIAL (gabinete)' : 'videoconferência'),
       'Advogado(a): ' + p.nome + ' – OAB ' + p.oab,
       'E-mail: ' + email + (p.telefone ? ' – Telefone: ' + p.telefone : ''),
@@ -167,7 +173,9 @@ function agendar_(p) {
         to: email,
         subject: 'Despacho confirmado – ' + Utilities.formatDate(ini, DESP.TZ, "dd/MM 'às' HH:mm") + ' – ' + UNI_().nomeCurto + '',
         body: 'Prezado(a) Dr(a). ' + p.nome + ',\n\n' +
-          'Seu despacho com o Juízo da ' + UNI_().nomeCurto + ' está confirmado.\n\n' +
+          (interno
+            ? 'A secretaria da ' + UNI_().nomeCurto + ' agendou para você um despacho com o Juízo.\n\n'
+            : 'Seu despacho com o Juízo da ' + UNI_().nomeCurto + ' está confirmado.\n\n') +
           'Data: ' + dia + '\n' +
           'Horário: ' + hora + ' (' + DESP.MINUTOS + ' minutos)\n' +
           'Modalidade: ' + (presencial ? 'presencial' : 'videoconferência') + '\n' +
@@ -486,10 +494,12 @@ function assinado_(p) {
 
 
 /* =====================================================================
- * PROVIDÊNCIAS — o juiz pede, o colaborador movimenta, o juiz confere.
+ * PROVIDÊNCIAS — canal da unidade: qualquer servidor pede, a um colaborador
+ * ou a um setor inteiro (aba Equipe); quem assume trava a dupla execução.
  * Aba "Providências" (situação atual) + "Providências – histórico" (cada movimento).
+ * Instalações antigas: rodar migrarProvidencias2026() UMA vez.
  * ===================================================================== */
-const PROV_COLS = ['ID', 'Criada em', 'Pedida por', 'Para', 'Processo', 'Origem', 'Providência', 'Prazo', 'Urgente', 'Situação', 'Última observação', 'Alterado por', 'Alterado em'];
+const PROV_COLS = ['ID', 'Criada em', 'Pedida por', 'Para', 'Processo', 'Origem', 'Providência', 'Prazo', 'Urgente', 'Situação', 'Última observação', 'Alterado por', 'Alterado em', 'Setor destino', 'Responsável'];
 const PROV_HIST_COLS = ['ID', 'Quando', 'Quem', 'Situação', 'Observação'];
 const PROV_SIT = ['pendente', 'andamento', 'cumprida', 'ajuste', 'finalizada', 'cancelada'];
 
@@ -531,7 +541,38 @@ function avisarProv_(para, assunto, corpo) {
   } catch (err) { return 0; }
 }
 
-/** p.op: criar | situacao | editar */
+/** E-mails (aba Equipe, coluna I) de quem pertence ao setor — o rótulo é "Setor" ou "Setor/Subsetor". */
+function emailsDoSetor_(setor) {
+  const aba = planilhaMural_().getSheetByName('Equipe');
+  if (!aba) return [];
+  const n = aba.getLastRow() - 1;
+  if (n < 1) return [];
+  const alvo = String(setor).trim().toLowerCase();
+  const out = [];
+  aba.getRange(2, 1, n, 9).getDisplayValues().forEach(function (r) {
+    const s = (r[0] || '').trim().toLowerCase();
+    const comSub = s + '/' + (r[1] || '').trim().toLowerCase();
+    const email = (r[8] || '').trim();
+    if ((s === alvo || comSub === alvo) && email.indexOf('@') > 0 && out.indexOf(email) < 0) out.push(email);
+  });
+  return out;
+}
+
+function avisarSetor_(setor, assunto, corpo) {
+  const emails = emailsDoSetor_(setor);
+  if (!emails.length) return 0;
+  try {
+    MailApp.sendEmail({
+      to: emails.join(','),
+      subject: assunto,
+      body: corpo + '\n\nQualquer colega do setor pode assumir: ' + UNI_().portal + '/providencias',
+      name: 'Portal da Vara',
+    });
+    return emails.length;
+  } catch (err) { return 0; }
+}
+
+/** p.op: criar | situacao | editar | assumir | comentar | devolver */
 function providencia_(p) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -540,17 +581,17 @@ function providencia_(p) {
     const hist = abaProv_('Providências – histórico', PROV_HIST_COLS);
     const agora = agoraTxt_();
     if (p.op === 'criar') {
-      if (!p.para || !p.descricao) return { erro: 'Dados incompletos.' };
+      if ((!p.para && !p.setor) || !p.descricao) return { erro: 'Dados incompletos.' };
       const id = Utilities.getUuid().slice(0, 8);
-      aba.appendRow([id, agora, p.por || '', p.para, p.processo || '', p.origem || '', p.descricao, p.prazo || '', p.urgente ? 'SIM' : 'NÃO', 'pendente', '', '', '']);
-      hist.appendRow([id, agora, p.por || '', 'pendente', 'Pedido criado']);
-      const avisado = avisarProv_(p.para,
-        (p.urgente ? 'URGENTE – ' : '') + 'Providência pedida por ' + (p.por || 'o juiz') + (p.processo ? ' – ' + p.processo : ''),
-        (p.por || 'O juiz') + ' pediu uma providência a você pelo portal.\n\n' + p.descricao +
+      aba.appendRow([id, agora, p.por || '', p.setor ? '' : p.para, p.processo || '', p.origem || '', p.descricao, p.prazo || '', p.urgente ? 'SIM' : 'NÃO', 'pendente', '', '', '', p.setor || '', '']);
+      hist.appendRow([id, agora, p.por || '', 'pendente', p.setor ? 'Pedido criado para o setor ' + p.setor : 'Pedido criado']);
+      const assunto = (p.urgente ? 'URGENTE – ' : '') + 'Providência pedida por ' + (p.por || 'o juiz') + (p.processo ? ' – ' + p.processo : '');
+      const corpo = (p.por || 'O juiz') + (p.setor ? ' pediu uma providência ao setor ' + p.setor + ' pelo portal.' : ' pediu uma providência a você pelo portal.') + '\n\n' + p.descricao +
         (p.processo ? '\nProcesso: ' + p.processo : '') +
         (p.prazo ? '\nPrazo: ' + dataBr_(p.prazo) : '') +
-        (p.origem ? '\nOrigem: ' + p.origem : ''));
-      return { ok: true, avisado: avisado };
+        (p.origem ? '\nOrigem: ' + p.origem : '');
+      const avisado = p.setor ? avisarSetor_(p.setor, assunto, corpo) : avisarProv_(p.para, assunto, corpo);
+      return { ok: true, id: id, avisado: avisado };
     }
     if (p.op === 'situacao') {
       const sit = String(p.situacao || '');
@@ -590,9 +631,52 @@ function providencia_(p) {
       }
       return { ok: true, avisado: avisado };
     }
+    if (p.op === 'assumir' || p.op === 'comentar' || p.op === 'devolver') {
+      const n = aba.getLastRow() - 1;
+      const ids = n > 0 ? aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+      const i = ids.indexOf(p.id);
+      if (i < 0) return { erro: 'Providência não encontrada.' };
+      const linha = i + 2;
+      const r = aba.getRange(linha, 1, 1, PROV_COLS.length).getDisplayValues()[0];
+      if (p.op === 'assumir') {
+        if (r[14] && r[14] !== (p.por || '')) return { erro: 'Já assumida por ' + r[14] + '.' };
+        aba.getRange(linha, 15).setValue(p.por || '');
+        aba.getRange(linha, 10).setValue('andamento');
+        aba.getRange(linha, 12, 1, 2).setValues([[p.por || '', agora]]);
+        hist.appendRow([p.id, agora, p.por || '', 'assumida', p.nota || '']);
+        return { ok: true };
+      }
+      if (p.op === 'comentar') {
+        if (!p.nota) return { erro: 'Escreva a mensagem.' };
+        aba.getRange(linha, 11).setValue(p.nota);
+        aba.getRange(linha, 12, 1, 2).setValues([[p.por || '', agora]]);
+        hist.appendRow([p.id, agora, p.por || '', 'comentário', p.nota]);
+        return { ok: true };
+      }
+      if (!r[13]) return { erro: 'Esta providência não é de setor.' };
+      aba.getRange(linha, 15).setValue('');
+      aba.getRange(linha, 10).setValue('pendente');
+      aba.getRange(linha, 12, 1, 2).setValues([[p.por || '', agora]]);
+      hist.appendRow([p.id, agora, p.por || '', 'devolvida', p.nota || '']);
+      avisarSetor_(r[13], 'Providência devolvida ao setor ' + r[13] + (r[4] ? ' – ' + r[4] : ''),
+        (p.por || 'Alguém') + ' devolveu ao setor uma providência que havia assumido' + (p.nota ? ' (' + p.nota + ')' : '') + '.\n\nProvidência: ' + r[6]);
+      return { ok: true };
+    }
     return { erro: 'Operação inválida.' };
   } finally {
     lock.releaseLock();
+  }
+}
+
+/** Instalações feitas ANTES das Providências 2.0: rode UMA vez para acrescentar as colunas novas. */
+function migrarProvidencias2026() {
+  const aba = abaProv_('Providências', PROV_COLS);
+  const cab = aba.getRange(1, 1, 1, aba.getLastColumn()).getDisplayValues()[0];
+  if (cab.indexOf('Setor destino') < 0) {
+    aba.getRange(1, cab.length + 1, 1, 2).setValues([['Setor destino', 'Responsável']]).setFontWeight('bold');
+    Logger.log('Colunas "Setor destino" e "Responsável" acrescentadas.');
+  } else {
+    Logger.log('Nada a fazer: as colunas já existem.');
   }
 }
 
