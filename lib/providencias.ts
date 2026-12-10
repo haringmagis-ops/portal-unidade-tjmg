@@ -56,7 +56,16 @@ function exemplo() {
       { ...base, id: "p1", em: "05/12/2026 14:20", para: "Chefe de Secretaria (exemplo)", processo: "5000123-45.2026.8.13.0000", origem: "Despacho com advogado", descricao: "Certificar se houve resposta do ofício ao INSS e, se não houve, reiterar com prazo de 10 dias.", prazo: addDays(h, 2), urgente: true, situacao: "pendente" },
       { ...base, id: "p2", em: "05/12/2026 16:05", para: "Servidora A (exemplo)", processo: "0002211-11.2026.8.13.0000", origem: "Audiência", descricao: "Expedir carta precatória para oitiva da testemunha que mora em Belo Horizonte.", prazo: "", urgente: false, situacao: "andamento", alteradoPor: "Servidora A (exemplo)", alteradoEm: "06/12/2026 09:10",
         historico: [{ em: "06/12/2026 09:10", por: "Servidora A (exemplo)", situacao: "andamento", nota: "" }] },
-      { ...base, id: "p4", em: "06/12/2026 10:15", por: "Assessor(a) (exemplo)", para: "", setorDestino: "Secretaria/Criminal", processo: "0001234-56.2026.8.13.0000", origem: "Análise de processo", descricao: "Expedir alvará de soltura assinado nesta data e dar baixa no BNMP.", prazo: addDays(h, 0), urgente: true, situacao: "pendente" },
+      { ...base, id: "p4", em: "06/12/2026 10:15", por: "Assessor(a) (exemplo)", para: "", setorDestino: "Secretaria/Criminal", processo: "0001234-56.2026.8.13.0000", origem: "Análise de processo", descricao: "Expedir alvará de soltura assinado nesta data e dar baixa no BNMP.", prazo: addDays(h, 0), urgente: true, situacao: "pendente",
+        historico: [{ em: "06/12/2026 10:15", por: "Assessor(a) (exemplo)", situacao: "pendente", nota: "Pedido criado para o setor Secretaria/Criminal" }] },
+      { ...base, id: "p5", em: "06/12/2026 11:40", por: "Servidora A (exemplo)", para: "Servidor B (exemplo)", processo: "5000777-88.2026.8.13.0000", origem: "Análise de processo", descricao: "Atualizar o cálculo do débito com os honorários fixados na sentença.", prazo: addDays(h, 3), urgente: false, situacao: "pendente",
+        historico: [{ em: "06/12/2026 11:40", por: "Servidora A (exemplo)", situacao: "pendente", nota: "Pedido criado" }] },
+      { ...base, id: "p6", em: "08/12/2026 09:12", para: "Chefe de Secretaria (exemplo)", processo: "5000456-78.2026.8.13.0000", origem: "Análise de processo", descricao: "Fazer conclusão para decisão.", prazo: "", urgente: false,
+        situacao: "finalizada", resposta: "Conclusão feita.", alteradoPor: "Juiz(a) da unidade", alteradoEm: "09/12/2026 11:55",
+        historico: [
+          { em: "09/12/2026 07:09", por: "Chefe de Secretaria (exemplo)", situacao: "cumprida", nota: "Conclusão." },
+          { em: "09/12/2026 11:55", por: "Juiz(a) da unidade", situacao: "finalizada", nota: "" },
+        ] },
       { ...base, id: "p3", em: "04/12/2026 15:40", para: "Chefe de Secretaria (exemplo)", processo: "5000999-10.2026.8.13.0000", origem: "Audiência", descricao: "Intimar a parte autora para juntar o laudo médico atualizado.", prazo: "", urgente: false,
         situacao: "cumprida", resposta: "Intimação expedida pelo DJe em 05/12.", alteradoPor: "Chefe de Secretaria (exemplo)", alteradoEm: "05/12/2026 11:02",
         historico: [
