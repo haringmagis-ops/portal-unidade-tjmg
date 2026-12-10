@@ -11,6 +11,8 @@ import { getFichas, setoresDe, type Ficha } from "@/lib/pessoas";
 import { getAudienciasPreparo, type AudienciaPreparo } from "@/lib/preparo";
 import { getFila, getPauta, type Pedido } from "@/lib/dados";
 import { getAvisos } from "@/lib/avisos";
+import { getNotas } from "@/lib/notas";
+import { NotasPessoais } from "@/components/NotasPessoais";
 import { listarDespachos, type DespachoMarcado } from "@/lib/despachos";
 import { aguardando, listarConferencia, rotuloAto, rotuloSistema, rotuloUrgencia } from "@/lib/conferencia";
 import { Vazio } from "@/components/Vazio";
@@ -159,11 +161,12 @@ function DeOndeVem({ texto }: { texto: string }) {
   );
 }
 
-/** Canal — painel consolidado (pedido do Thiago, 10/12): cada pedido com as respostas vinculadas,
+/** Canal — painel consolidado (10/12): cada pedido com as respostas vinculadas,
     agrupado por quem está com ele — um painel consolidado dos painéis dos servidores.
     Pendentes de finalização sempre; encerradas dos últimos 7 dias recolhidas no fim. */
-function CanalConsolidado({ provs, fichas, hoje, euNome }: { provs: Providencia[]; fichas: Ficha[]; hoje: string; euNome: string }) {
-  const abertas = ordenarProv(provs.filter(aberta));
+function CanalConsolidado({ provs, fichas, hoje, euNome, meusSetores = [] }: { provs: Providencia[]; fichas: Ficha[]; hoje: string; euNome: string; meusSetores?: string[] }) {
+  // O que está com o próprio juiz entra no "Agora" da mesa; aqui fica o painel dos demais.
+  const abertas = ordenarProv(provs.filter((p) => aberta(p) && !((p.para === euNome || p.responsavel === euNome) && comServidor(p))));
   const d = new Date(hoje + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() - 7);
   const desde = d.toISOString().slice(0, 10);
@@ -195,7 +198,7 @@ function CanalConsolidado({ provs, fichas, hoje, euNome }: { provs: Providencia[
       {[...grupos.values()].map((g) => (
         <div key={g.titulo} className="mesa-canal-grupo">
           <div className="mesa-grupo"><span>{g.titulo}</span>{g.alerta && <span className="mesa-grupo-alerta">{g.alerta}</span>}</div>
-          {g.itens.map((p) => <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover magistrado euNome={euNome} conversa mostrarPara={false} />)}
+          {g.itens.map((p) => <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover magistrado euNome={euNome} conversa mostrarPara={false} podeAssumir={Boolean(p.setorDestino) && !p.responsavel && meusSetores.includes(p.setorDestino)} />)}
         </div>
       ))}
       {encerradas.length > 0 && (
@@ -221,12 +224,14 @@ export default async function MinhaMesa() {
   const u = await requireUser();
   const eu = await perfil(u);
   const hoje = ymd();
-  const [provsT, meusSetores, preparoT, fichasT] = await Promise.all([
+  const [provsT, meusSetores, preparoT, fichasT, notasT] = await Promise.all([
     seguro(getProvidencias()),
     setoresDe(u.email),
     seguro(getAudienciasPreparo()),
     seguro(getFichas()),
+    seguro(getNotas(u.email)),
   ]);
+  const notas = notasT || [];
   const provs = provsT || [];
   const preparo = preparoT?.lista || [];
   const fichas = fichasT || [];
@@ -248,11 +253,27 @@ export default async function MinhaMesa() {
     const conferir = ordenarProv(provs.filter((p) => p.situacao === "cumprida"));
     const avisosPend = (avisosT || []).filter((a) => a.situacao === "pendente");
     const despachosT: DespachoMarcado[] | null = demoMode
-      ? [{ id: "d1", titulo: "Despacho – Dra. Fulana de Tal (OAB 123.456)", inicio: new Date().toISOString(), fim: "", email: "", processo: "5000123-45.2026.8.13.0000", descricao: "" }]
+      ? [
+          { id: "d1", titulo: "Despacho – Dra. Fulana de Tal (OAB 123.456)", inicio: new Date().toISOString(), fim: "", email: "", processo: "5000123-45.2026.8.13.0000", descricao: "" },
+          { id: "d2", titulo: "Despacho – Dr. Beltrano Souza (OAB 234.567)", inicio: new Date(Date.now() + 2 * 864e5).toISOString(), fim: "", email: "", processo: "0002211-11.2026.8.13.0000", descricao: "" },
+          { id: "d3", titulo: "Despacho – Dra. Ciclana Lima (OAB 345.678)", inicio: new Date(Date.now() + 5 * 864e5).toISOString(), fim: "", email: "", processo: "", descricao: "" },
+        ]
       : await seguro(listarDespachos());
     const despHoje = (despachosT || []).filter((d) => d.inicio.slice(0, 10) === new Date().toISOString().slice(0, 10));
     const pautaHoje = pautaT?.dias?.[0]?.audiencias || [];
     const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+    // Os despachos agendados pela advocacia também na mesa, não só na área do magistrado.
+    const diaSP = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    const despachosProximos = (despachosT || [])
+      .filter((d) => diaSP(d.inicio) >= hoje)
+      .sort((a, b) => a.inicio.localeCompare(b.inicio))
+      .slice(0, 6);
+    const rotuloDesp = (iso: string) => {
+      const d = diaSP(iso);
+      if (d === hoje) return `hoje ${hora(iso)}`;
+      const dia = new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit" });
+      return `${dia} ${hora(iso)}`;
+    };
 
     // Ordem do dia: a caixa da fila de assinaturas entra na posição do pedido mais urgente (réu preso = 1);
     // despacho de hoje (3); avisos por último (6). A conferência das cumpridas fica no painel consolidado do canal.
@@ -282,6 +303,11 @@ export default async function MinhaMesa() {
         ),
       });
     }
+    // Providências pedidas AO juiz (por servidor, direto ou pelo setor "Juiz" já assumidas): entram no Agora dele.
+    const minhasJuiz = ordenarProv(provs.filter((p) => (p.para === eu.nome || p.responsavel === eu.nome) && comServidor(p)));
+    for (const p of minhasJuiz.slice(0, 8)) {
+      agora.push({ k: `${p.urgente ? 2 : 4}|2|${dataIso(p.em)}`, el: <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover magistrado euNome={eu.nome} /> });
+    }
     for (const d of despHoje) {
       agora.push({
         k: `3|0|${d.inicio}`,
@@ -303,6 +329,7 @@ export default async function MinhaMesa() {
           <ul className="mesa-chips">
             <li className={urgentes.length ? "terra" : ""}><b>{fila.length}</b>assinatura{fila.length === 1 ? "" : "s"}{urgentes.length ? ` (${urgentes.length} urgente${urgentes.length === 1 ? "" : "s"})` : ""}</li>
             <li className={conferir.length ? "verde" : ""}><b>{conferir.length}</b>para conferir</li>
+            {minhasJuiz.length > 0 && <li className="terra"><b>{minhasJuiz.length}</b>comigo</li>}
             <li><b>{avisosPend.length}</b>aviso{avisosPend.length === 1 ? "" : "s"} a validar</li>
             <li className="azul"><b>{despHoje.length}</b>despacho{despHoje.length === 1 ? "" : "s"} hoje</li>
           </ul>
@@ -315,7 +342,7 @@ export default async function MinhaMesa() {
               {agora.length === 0 && <Vazio tom="ok">Nada esperando a sua decisão. Bom sinal.</Vazio>}
               {agora.map((i) => i.el)}
             </section>
-            <CanalConsolidado provs={provs} fichas={fichas} hoje={hoje} euNome={eu.nome} />
+            <CanalConsolidado provs={provs} fichas={fichas} hoje={hoje} euNome={eu.nome} meusSetores={meusSetores} />
           </div>
           <aside className="mesa-lado">
             {pautaHoje.length > 0 && (
@@ -328,7 +355,24 @@ export default async function MinhaMesa() {
                 </div>
               </section>
             )}
-            <DeOndeVem texto="Fila de assinaturas, despachos agendados, avisos e pauta no topo; abaixo, o canal consolidado: cada pedido entre servidores e setores, com a conversa vinculada, agrupado por quem está com ele." />
+            {despachosProximos.length > 0 && (
+              <section aria-labelledby="ms-desp">
+                <h2 id="ms-desp" className="sec">Despachos com advogados</h2>
+                <div className="mesa-cartao azul">
+                  <ul className="mesa-lista">
+                    {despachosProximos.map((d) => (
+                      <li key={d.id}>
+                        <span>{d.titulo.replace(/^Despacho\s*[–-]\s*/, "")}{d.processo ? <span className="muted tn"> · {d.processo}</span> : null}</span>
+                        <b className="tn">{rotuloDesp(d.inicio)}</b>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="sub" style={{ margin: "10px 0 0" }}><Link href="/magistrado">Ver na área do magistrado</Link></p>
+                </div>
+              </section>
+            )}
+            <NotasPessoais notas={notas} hoje={hoje} />
+            <DeOndeVem texto="Fila de assinaturas, despachos agendados, avisos e pauta no topo; abaixo, o canal consolidado: cada pedido entre servidores e setores, com a conversa vinculada, agrupado por quem está com ele. As anotações pessoais só você vê." />
           </aside>
         </div>
       </main>
@@ -394,11 +438,8 @@ export default async function MinhaMesa() {
         <aside className="mesa-lado">
           <MinhaSemana provs={minhas} preparo={meuPreparo} hoje={hoje} />
           <PedidasPorMim provs={provs} eu={eu} />
-          <div className="mesa-cartao cinza">
-            <b style={{ fontSize: 14 }}>Prazos e anotações pessoais</b>
-            <p className="sub">Aqui entrariam lembretes e prazos que só você vê — fica para uma próxima rodada.</p>
-          </div>
-          <DeOndeVem texto="Nada para preencher: a mesa reúne as providências, a fila do setor, o preparo das audiências e os seus pedidos — que já existem no portal — e ordena por urgência e prazo. Para pedir uma providência, use a página Providências." />
+          <NotasPessoais notas={notas} hoje={hoje} />
+          <DeOndeVem texto="A mesa reúne as providências, a fila do setor, o preparo das audiências e os seus pedidos — que já existem no portal — e ordena por urgência e prazo. As anotações pessoais só você vê. Para pedir uma providência, use a página Providências." />
         </aside>
       </div>
     </main>
