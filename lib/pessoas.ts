@@ -1,5 +1,5 @@
 import "server-only";
-import { config, googleConfigured } from "./config";
+import { config, demoMode, googleConfigured } from "./config";
 import { readSheet } from "./google";
 import { chamar } from "./despachos";
 
@@ -127,4 +127,36 @@ export async function removerFicha(id: string) {
 }
 export async function gravarAdvogado(p: { op: "incluir" | "editar" | "remover"; email: string; emailAntigo?: string; nome?: string; oab?: string }) {
   return (await chamar<Res>({ acao: "advogado", ...p })) || falha;
+}
+
+/* ---------------- Setores (para o canal de providências) ---------------- */
+
+const SETOR_FORA = /^(juiz|outros ju[ií]zes|outros)$/i;
+
+/** Rótulos de destino por setor: "Setor" e "Setor/Subsetor" com gente cadastrada (sem juízes e sem "Outros"). */
+export async function setoresProvidencia(): Promise<string[]> {
+  if (demoMode) return ["Gabinete", "Secretaria/Cível", "Secretaria/Criminal", "Contadoria", "CEJUSC"];
+  const fichas = await getFichas().catch(() => [] as Ficha[]);
+  const out = new Set<string>();
+  for (const f of fichas) {
+    if (!f.setor || SETOR_FORA.test(f.setor)) continue;
+    out.add(f.setor);
+    if (f.subsetor) out.add(`${f.setor}/${f.subsetor}`);
+  }
+  return [...out].sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+/** Setores (rótulos) a que o e-mail logado pertence — a "fila do meu setor" das providências. */
+export async function setoresDe(email: string): Promise<string[]> {
+  if (demoMode) return ["Secretaria", "Secretaria/Criminal"];
+  const e = email.trim().toLowerCase();
+  if (!e) return [];
+  const fichas = await getFichas().catch(() => [] as Ficha[]);
+  const out = new Set<string>();
+  for (const f of fichas) {
+    if (f.email.trim().toLowerCase() !== e || !f.setor || SETOR_FORA.test(f.setor)) continue;
+    out.add(f.setor);
+    if (f.subsetor) out.add(`${f.setor}/${f.subsetor}`);
+  }
+  return [...out];
 }
