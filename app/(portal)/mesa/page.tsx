@@ -159,28 +159,60 @@ function DeOndeVem({ texto }: { texto: string }) {
   );
 }
 
-const VERBO: Record<string, string> = {
-  pendente: "pediu", andamento: "marcou em andamento", cumprida: "marcou como cumprida", ajuste: "reabriu para ajuste",
-  finalizada: "finalizou", cancelada: "cancelou", editada: "editou o pedido", assumida: "assumiu", "comentário": "comentou em", devolvida: "devolveu ao setor",
-};
-
-function UltimasInteracoes({ lista }: { lista: Providencia[] }) {
-  const eventos = lista
-    .flatMap((p) => p.historico.map((h) => ({ ...h, titulo: p.descricao.slice(0, 55) + (p.descricao.length > 55 ? "…" : "") })))
-    .sort((a, b) => dataIso(b.em).localeCompare(dataIso(a.em)))
-    .slice(0, 8);
-  if (!eventos.length) return null;
+/** Canal — painel consolidado (pedido do Thiago, 10/12): cada pedido com as respostas vinculadas,
+    agrupado por quem está com ele — um painel consolidado dos painéis dos servidores.
+    Pendentes de finalização sempre; encerradas dos últimos 7 dias recolhidas no fim. */
+function CanalConsolidado({ provs, fichas, hoje, euNome }: { provs: Providencia[]; fichas: Ficha[]; hoje: string; euNome: string }) {
+  const abertas = ordenarProv(provs.filter(aberta));
+  const d = new Date(hoje + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() - 7);
+  const desde = d.toISOString().slice(0, 10);
+  const encerradas = provs
+    .filter((p) => (p.situacao === "finalizada" || p.situacao === "cancelada") && dataIso(p.alteradoEm || p.em).slice(0, 10) >= desde)
+    .sort((a, b) => dataIso(b.alteradoEm || b.em).localeCompare(dataIso(a.alteradoEm || a.em)));
+  if (!abertas.length && !encerradas.length) return null;
+  type Grupo = { titulo: string; alerta: string; itens: Providencia[] };
+  const grupos = new Map<string, Grupo>();
+  for (const p of abertas) {
+    const quem = p.responsavel || p.para;
+    const chave = quem ? `p|${quem}` : `s|${p.setorDestino}`;
+    let g = grupos.get(chave);
+    if (!g) {
+      if (quem) {
+        const setor = fichas.find((f) => f.nome === quem)?.setor || "";
+        g = { titulo: `Com ${quem}` + (setor ? ` — ${setor}` : ""), alerta: "", itens: [] };
+      } else {
+        g = { titulo: `Fila do setor ${p.setorDestino}`, alerta: "ninguém assumiu ainda", itens: [] };
+      }
+      grupos.set(chave, g);
+    }
+    g.itens.push(p);
+  }
   return (
-    <section aria-labelledby="ms-feed">
-      <h2 id="ms-feed" className="sec">Últimas interações no canal</h2>
-      <div className="mesa-cartao">
-        <ul className="mesa-lista mesa-feed">
-          {eventos.map((e, i) => (
-            <li key={i}><b>{(e.por || "—").split(" ").slice(0, 2).join(" ")}</b> {VERBO[e.situacao] || e.situacao} &quot;{e.titulo}&quot; <span className="tn">· {e.em.slice(11, 16) || e.em.slice(0, 5)}</span></li>
-          ))}
-        </ul>
-        <p className="sub"><Link href="/providencias">Ver tudo em Providências</Link></p>
-      </div>
+    <section aria-labelledby="ms-canal">
+      <h2 id="ms-canal" className="sec">Canal — painel consolidado</h2>
+      <p className="sub">O que está na mesa de cada um, com a conversa de cada pedido vinculada. <Link href="/providencias">Ver tudo em Providências</Link></p>
+      {[...grupos.values()].map((g) => (
+        <div key={g.titulo} className="mesa-canal-grupo">
+          <div className="mesa-grupo"><span>{g.titulo}</span>{g.alerta && <span className="mesa-grupo-alerta">{g.alerta}</span>}</div>
+          {g.itens.map((p) => <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover magistrado euNome={euNome} conversa mostrarPara={false} />)}
+        </div>
+      ))}
+      {encerradas.length > 0 && (
+        <details className="mesa-encerradas">
+          <summary>Encerradas nos últimos 7 dias ({encerradas.length})</summary>
+          <div className="mesa-cartao verde">
+            <ul className="mesa-lista">
+              {encerradas.slice(0, 12).map((p) => (
+                <li key={p.id}>
+                  <span><b>{p.descricao.slice(0, 70)}{p.descricao.length > 70 ? "…" : ""}</b> — {SITUACOES_PROV[p.situacao].toLowerCase()}{p.alteradoPor ? ` por ${p.alteradoPor.split(" ")[0]}` : ""}</span>
+                  <span className="tn muted">{(p.alteradoEm || p.em).slice(0, 5)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      )}
     </section>
   );
 }
@@ -222,26 +254,33 @@ export default async function MinhaMesa() {
     const pautaHoje = pautaT?.dias?.[0]?.audiencias || [];
     const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
-    // Ordem do dia: réu preso (1) e liminar (2) antes de tudo; conferência urgente junto; despacho de hoje (3);
-    // demais assinaturas (3–5); conferência comum (4); avisos por último (6).
+    // Ordem do dia: a caixa da fila de assinaturas entra na posição do pedido mais urgente (réu preso = 1);
+    // despacho de hoje (3); avisos por último (6). A conferência das cumpridas fica no painel consolidado do canal.
     const agora: ItemAgora[] = [];
-    for (const p of fila.slice(0, 20) as Pedido[]) {
+    if (fila.length) {
+      const pedidos = fila.slice(0, 20) as Pedido[];
       agora.push({
-        k: `${p.prioridade}|1|${p.recebido}`,
+        k: `${pedidos[0].prioridade}|1|a`,
         el: (
-          <Tarefa
-            key={`f-${p.recebido}-${p.processo}`}
-            tom={p.cor === "urgente" ? "terra" : "ink"}
-            badges={[{ txt: p.urgencia || "Assinatura", tom: p.cor === "urgente" ? "urgente" : undefined }, { txt: p.sistema }]}
-            titulo={`Assinar: ${p.ato}`}
-            meta={`Pedido por ${p.servidor} · ${p.processo} · ${p.recebido}`}
-            acao={<div className="comp-topo"><BotaoAssinado recebido={p.recebido} processo={p.processo} ato={p.ato} /></div>}
-          />
+          <div key="fila" className={`mesa-cartao ${urgentes.length ? "terra" : ""}`}>
+            <ul className="mesa-fila">
+              {pedidos.map((p) => (
+                <li key={`${p.recebido}-${p.processo}`}>
+                  <div className="mesa-fila-info">
+                    <div className="comp-topo">
+                      <span className={`comp-sit ${p.cor === "urgente" ? "s-atrasado" : p.cor === "hoje" ? "s-pendente" : ""}`}>{p.urgencia || "Normal"}</span>
+                      <span className="comp-sit">{p.sistema}</span>
+                    </div>
+                    <div className="prov-desc" style={{ fontSize: 15 }}>Assinar: {p.ato}</div>
+                    <div className="comp-rodape muted" style={{ margin: 0 }}>Pedido por {p.servidor} · {p.processo} · {p.recebido}</div>
+                  </div>
+                  <BotaoAssinado recebido={p.recebido} processo={p.processo} ato={p.ato} />
+                </li>
+              ))}
+            </ul>
+          </div>
         ),
       });
-    }
-    for (const p of conferir.slice(0, 6)) {
-      agora.push({ k: `${p.urgente ? 2 : 4}|2|${dataIso(p.em)}`, el: <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover magistrado euNome={eu.nome} /> });
     }
     for (const d of despHoje) {
       agora.push({
@@ -276,6 +315,7 @@ export default async function MinhaMesa() {
               {agora.length === 0 && <Vazio tom="ok">Nada esperando a sua decisão. Bom sinal.</Vazio>}
               {agora.map((i) => i.el)}
             </section>
+            <CanalConsolidado provs={provs} fichas={fichas} hoje={hoje} euNome={eu.nome} />
           </div>
           <aside className="mesa-lado">
             {pautaHoje.length > 0 && (
@@ -288,8 +328,7 @@ export default async function MinhaMesa() {
                 </div>
               </section>
             )}
-            <UltimasInteracoes lista={provs} />
-            <DeOndeVem texto="Fila de assinaturas, conferência de providências, avisos, despachos agendados, pauta e o canal — tudo o que já existe, reunido na ordem do que espera você." />
+            <DeOndeVem texto="Fila de assinaturas, despachos agendados, avisos e pauta no topo; abaixo, o canal consolidado: cada pedido entre servidores e setores, com a conversa vinculada, agrupado por quem está com ele." />
           </aside>
         </div>
       </main>
