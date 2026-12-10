@@ -131,11 +131,12 @@ export async function gravarAdvogado(p: { op: "incluir" | "editar" | "remover"; 
 
 /* ---------------- Setores (para o canal de providências) ---------------- */
 
-const SETOR_FORA = /^(juiz|outros ju[ií]zes|outros)$/i;
+/* "Juiz" passou a ser destino válido do canal (10/12): só ficam de fora "Outros juízes" e "Outros". */
+const SETOR_FORA = /^(outros ju[ií]zes|outros)$/i;
 
 /** Rótulos de destino por setor: "Setor" e "Setor/Subsetor" com gente cadastrada (sem juízes e sem "Outros"). */
 export async function setoresProvidencia(): Promise<string[]> {
-  if (demoMode) return ["Gabinete", "Secretaria/Cível", "Secretaria/Criminal", "Contadoria", "CEJUSC"];
+  if (demoMode) return ["Gabinete", "Juiz", "Secretaria/Cível", "Secretaria/Criminal", "Contadoria", "CEJUSC"];
   const fichas = await getFichas().catch(() => [] as Ficha[]);
   const out = new Set<string>();
   for (const f of fichas) {
