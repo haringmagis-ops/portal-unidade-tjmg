@@ -170,7 +170,10 @@ export default async function Magistrado() {
 
       <section aria-labelledby="desp">
         <h2 id="desp" className="sec">Despachos marcados pela advocacia</h2>
-        <p className="sub">Ao cancelar, o horário é liberado, sai da Pauta e o advogado recebe um e-mail avisando, com o motivo se você escrever.</p>
+        <p className="sub">
+          Ao cancelar, o horário é liberado, sai da Pauta e o advogado recebe um e-mail avisando, com o motivo se você escrever.
+          A equipe também pode <Link href="/despachos/agendar">agendar um despacho em nome de um advogado</Link> — ele recebe a confirmação por e-mail.
+        </p>
         {!despachos && <Vazio tom="erro">Não foi possível consultar a agenda de despachos agora.</Vazio>}
         {despachos?.length === 0 && <Vazio tom="ok">Nenhum despacho marcado.</Vazio>}
         {despachos && despachos.length > 0 && (
