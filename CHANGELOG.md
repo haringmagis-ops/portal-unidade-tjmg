@@ -2,6 +2,15 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-10 — versão 1.8
+
+- **Despachos com advogados na Minha mesa do magistrado:** cartão na coluna lateral com os próximos 6 agendamentos da advocacia (nome, processo, "hoje 14:05" / "sáb., 12/12…"), além do despacho do dia que já aparecia no "Agora".
+- **Providências para juízes:** o destino "Um servidor" virou **"Uma pessoa"**, com os grupos *Servidores* e *Juízes* (juízes = cargo com "Juiz" na aba Acessos); e o destino por setor ganhou **"Juiz (qualquer juiz da unidade)"**, que cai na fila de todos os juízes. Na mesa do juiz, o que é pedido a ele entra no "Agora" com os botões e a pastilha "comigo"; a fila do setor Juiz aparece no Canal consolidado com o botão Assumir.
+- **Prazos e anotações pessoais (o diário de cada um), na mesa de todos:** cada um cria notas com prazo opcional (vencido/hoje em vermelho), marca feita, reabre, apaga; feitas ficam recolhidas. **Só o dono vê e mexe nas próprias** (e-mail da sessão, conferido também no Apps Script). A aba "Notas pessoais" da planilha é criada sozinha no primeiro uso.
+- **Fila de assinaturas no layout da agenda:** em `/assinaturas` e na área do Magistrado, a tabela virou a lista no estilo da pauta — hora em destaque à esquerda, ato em negrito com processo e "Pedido por", pastilhas de sistema e urgência à direita e o botão Assinado (só para o juiz); réu preso / alvará e liminar com fundo avermelhado, no topo.
+- **Correção da assinatura com campos longos:** o site não corta mais Processo/Ato longos (limites 400/500) e, se o pedido não for achado por Processo+Ato, o horário de recebimento desempata — sem isso, um pedido com dois processos no mesmo campo não marcava ("Pedido não encontrado").
+- **O que a unidade precisa fazer:** Apps Script: **sim** — colar de novo `Despachos.gs` e publicar uma nova versão do app da Web (ação `nota` + desempate do `assinado_`).
+
 ## 2026-12-10 — versão 1.7.1
 
 - **Correção visual:** nos cartões que são `<section class="painel">` (Início, aniversários, produtividade), a faixa azul do título agora preenche todo o topo do cartão — a regra das seções em caixa branca criava um acolchoado e deixava branco em volta da faixa. Também casou o raio da faixa com o canto do cartão e sumiu um fio branco de 2px acima das faixas. Só `app/tema-rede.css`.
