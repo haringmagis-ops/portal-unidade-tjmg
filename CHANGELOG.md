@@ -2,6 +2,15 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-11 — versão 2.1
+
+- **Botão do grande evento virou alternador:** aperte e a tela mostra só o que é do evento — na Minha mesa abre a **caixa do evento**; em Providências filtra tudo e mostra a **régua da equipe**; aperte de novo e desfaz (o botão fica claro, com ✕).
+- **Arquivar evento:** na régua da equipe, quem gerencia (criador, chefia ou juiz) arquiva com dois cliques. Nada se apaga: o evento sai da faixa e fica em **"Eventos passados e arquivados"** no fim de Providências; evento com a data vencida sai da faixa sozinho.
+- **Pessoas mais leve:** a linha escura fica só no topo da lista; cada ficha é uma linha simples.
+- **"Juiz visitante" no cadastro:** opção disponível em Usuários e na ficha única de Pessoas.
+- **Início:** a pauta perdeu a coluna "Processo" — o número já vai no título do compromisso.
+- **O que a unidade precisa fazer:** nada. Apps Script: **não** (o arquivar usa a ação `evento` da versão 2.0).
+
 ## 2026-12-11 — versão 2.0
 
 - **Providências 3.0 — comandos, eventos e linhas fechadinhas.** A maior mudança desde a 1.0; por isso vira 2.0.
