@@ -10,6 +10,8 @@ import { ymd } from "@/lib/datas";
 import { aberta, getProvidencias } from "@/lib/providencias";
 import { nomesEquipe } from "@/lib/tarefas";
 import { FormProvidencia } from "@/components/Providencias";
+import { CatalogoComandos } from "@/components/CatalogoComandos";
+import { eventoAtivo, getComandos, getEventos } from "@/lib/eventos";
 import { diasSemPresencial, listarDespachos, type DespachoMarcado } from "@/lib/despachos";
 import { demoMode } from "@/lib/config";
 import { CancelarDespacho } from "@/components/CancelarDespacho";
@@ -59,6 +61,9 @@ export default async function Magistrado() {
   const noPainel = visiveis(avisos || [], hoje);
   const abertos = comps ? proximos(comps) : [];
   const reacoes = await getReacoes().catch(() => []);
+  const comandos = await getComandos().catch(() => []);
+  const eventosTodos = (await seguro(getEventos())) || [];
+  const eventosForm = eventosTodos.filter((e) => eventoAtivo(e, hoje)).map((e) => ({ id: e.id, nome: e.nome }));
   const admin = ehAdmin(u);
   const anivHoje = admin ? deHoje((await seguro(getAniversariantes())) || [], hoje) : [];
   const parabPend = admin && anivHoje.length ? (await getParabens().catch(() => [])).filter((p) => p.data === hoje && p.situacao === "pendente").length : 0;
@@ -138,9 +143,17 @@ export default async function Magistrado() {
         </div>
         <details className="comp-novo">
           <summary className="btn btn-principal">Nova providência</summary>
-          <FormProvidencia equipe={equipe} />
+          <FormProvidencia equipe={equipe} comandos={comandos} eventos={eventosForm} />
         </details>
       </section>
+
+      {admin && (
+        <section aria-labelledby="catalogo">
+          <h2 id="catalogo" className="sec">Catálogo de comandos das providências</h2>
+          <p className="sub">A lista que a equipe escolhe ao pedir uma providência. Só você mexe aqui; vale na hora, sem publicar nada.</p>
+          <CatalogoComandos comandos={comandos} />
+        </section>
+      )}
 
       <section aria-labelledby="assin">
         <h2 id="assin" className="sec">Pedidos de assinatura</h2>
