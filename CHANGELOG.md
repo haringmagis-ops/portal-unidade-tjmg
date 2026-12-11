@@ -2,6 +2,16 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-11 — versão 2.0
+
+- **Providências 3.0 — comandos, eventos e linhas fechadinhas.** A maior mudança desde a 1.0; por isso vira 2.0.
+- **Comando do catálogo:** ao pedir uma providência, escolhe-se um comando padronizado (Expedir ofício, Intimar, Certificar…) além do texto livre — padroniza pedido e resposta. O catálogo fica na aba **Comandos** da planilha e o juiz administrador inclui/retira comandos direto na área do Magistrado (retirar não apaga o histórico).
+- **Eventos:** a providência pode ser ligada a um **evento** (ex.: "Júri 15/12" — aba **Eventos**). Grandes eventos viram botão no topo da mesa e da página de Providências, com barra "feitas de N". **Equipe do evento:** quem cria atrela servidores; quem recebe providência do evento entra sozinho; quem participa vê TODAS as providências do evento (inclusive entre colegas) e quem não participa pode "pedir para acompanhar" (criador, chefia ou juiz aprovam).
+- **Linhas fechadinhas:** as providências aparecem como linhas compactas que abrem num clique (como os avisos), em todas as filas; **agrupamentos** por evento, processo, setor, pessoa ou situação na página de Providências e no Canal consolidado do juiz.
+- **Situação nova "Aguardando terceiro":** para quando a conclusão depende de alguém de fora (empresa, presídio, outro órgão).
+- **Painel "Unidade — quem está com o quê":** na mesa do juiz, um quadro recolhível com todos os setores, pessoa a pessoa (carga, comando corrente e quem está livre). Só o juiz (e o juiz visitante, em leitura).
+- **O que a unidade precisa fazer:** Apps Script: **sim** — colar de novo `Despachos.gs`, publicar **nova versão** do app da Web e **rodar uma vez a função `migrarProvidencias3`** no editor (cria as colunas Comando/Evento na aba Providências e as abas Eventos e Comandos com um catálogo inicial de 12 comandos — edite à vontade).
+
 ## 2026-12-10 — versão 1.9
 
 - **Juiz visitante (papel de leitura):** na aba **Acessos**, um juiz cadastrado com o setor **"Juiz visitante"** passa a ver tudo do dia a dia — a Minha mesa do magistrado (com o aviso "Visão de leitura do juiz visitante"), as filas, o Canal consolidado, a pauta, o Raio-X, a Produtividade e os Números — **sem poder alterar nada**: os botões somem e todas as ações de escrita (providências, pedidos de assinatura, despachos com advogados, compromissos, avisos, fotos, preparo de pauta, parabéns, prioridades) respondem "Juiz visitante tem acesso somente de leitura". Ele também não vê as telas de administrador (Pessoas, Usuários, Aniversários). Rótulo no topo: "Juiz visitante · leitura". Já o setor **"Juiz"** segue sendo o juiz pleno. Para testar em demonstração: `DEMO_VISITANTE=1`.
