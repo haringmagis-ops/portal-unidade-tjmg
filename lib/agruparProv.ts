@@ -7,7 +7,7 @@ import type { Evento } from "./eventos";
  * setor, pessoa (quem está com ela) ou situação — critério escolhido nos chips.
  */
 
-export const CRITERIOS = { ordem: "Na ordem", evento: "Evento", processo: "Processo", setor: "Setor", pessoa: "Pessoa", situacao: "Situação" } as const;
+export const CRITERIOS = { ordem: "Na ordem", evento: "Evento", processo: "Processo", setor: "Setor", pessoa: "Pessoa", situacao: "Situação", justica: "Justiça" } as const;
 export type Criterio = keyof typeof CRITERIOS;
 
 const SIT_ROTULO: Record<string, string> = {
@@ -27,6 +27,7 @@ export function agruparProv(lista: Providencia[], criterio: Criterio, eventos: E
   const chaveDe = (p: Providencia): [string, string] => {
     if (criterio === "evento") return p.eventoId ? [p.eventoId, nomeEv.get(p.eventoId) || "Evento encerrado"] : ["", "Sem evento"];
     if (criterio === "processo") return p.processo ? [p.processo, `Processo ${p.processo}`] : ["", "Sem processo"];
+    if (criterio === "justica") return p.sistema ? [p.sistema, p.sistema] : ["", "Sem indicação de justiça"];
     if (criterio === "setor") {
       const s = p.setorDestino || "";
       return s ? [s, `Setor: ${s}`] : ["", "Para uma pessoa certa"];
