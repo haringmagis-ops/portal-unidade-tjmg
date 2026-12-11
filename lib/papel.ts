@@ -28,35 +28,55 @@ async function acessos(): Promise<Linha[]> {
   }
 }
 
-// Só no modo demonstração: DEMO_COMO="Nome" mostra o portal como esse servidor.
+// Só no modo demonstração: DEMO_COMO="Nome" mostra o portal como esse servidor;
+// DEMO_VISITANTE=1 mostra como juiz visitante (leitura).
 const DEMO_COMO = demoMode ? (process.env.DEMO_COMO || "").trim() : "";
+const DEMO_VISITANTE = demoMode && Boolean(process.env.DEMO_VISITANTE);
+
+/** "Juiz" pleno na aba Acessos — NUNCA o "Juiz visitante" (leitura). */
+const setorJuizPleno = (s: string) => /^ju[ií]z/i.test(s) && !/visitante/i.test(s);
 
 export async function ehMagistrado(u: User): Promise<boolean> {
-  if (DEMO_COMO) return false;
+  if (DEMO_COMO || DEMO_VISITANTE) return false;
   if (demoMode || u.demo) return true;
   const e = u.email.toLowerCase();
   if (FIXOS.includes(e)) return true;
-  return (await acessos()).some((l) => l.email === e && /^ju[ií]z/i.test(l.setor));
+  return (await acessos()).some((l) => l.email === e && setorJuizPleno(l.setor));
+}
+
+/**
+ * Juiz visitante: outro juiz cadastrado com o setor "Juiz visitante" na aba Acessos.
+ * Vê tudo do dia a dia em leitura — mesa do magistrado, filas, canal, pauta, Raio-X,
+ * Produtividade, Números — mas não altera nada e não vê as telas de administrador
+ * (Pessoas, Usuários, Aniversários).
+ */
+export async function ehVisitante(u: User): Promise<boolean> {
+  if (DEMO_VISITANTE) return true;
+  if (DEMO_COMO || demoMode || u.demo) return false;
+  const e = u.email.toLowerCase();
+  if (FIXOS.includes(e)) return false;
+  return (await acessos()).some((l) => l.email === e && /^ju[ií]z/i.test(l.setor) && /visitante/i.test(l.setor));
 }
 
 /** Administrador do portal (cadastra usuários): as contas de MAGISTRADO_EMAILS . */
 export function ehAdmin(u: User): boolean {
-  if (DEMO_COMO) return false;
+  if (DEMO_COMO || DEMO_VISITANTE) return false;
   if (demoMode || u.demo) return true;
   return FIXOS.includes(u.email.toLowerCase());
 }
 
 
 /** Nome cadastrado (ou o do Google), papéis e se publica aviso sem validação. */
-export async function perfil(u: User): Promise<{ nome: string; magistrado: boolean; chefia: boolean; publicaDireto: boolean; admin: boolean }> {
+export async function perfil(u: User): Promise<{ nome: string; magistrado: boolean; chefia: boolean; publicaDireto: boolean; admin: boolean; visitante: boolean }> {
   const magistrado = await ehMagistrado(u);
+  const visitante = !magistrado && (await ehVisitante(u));
   const linha = (await acessos()).find((l) => l.email === u.email.toLowerCase());
   const nome = DEMO_COMO || linha?.nome || (u.demo ? "Juiz(a) da unidade" : u.name);
   const n = sem(nome);
   const { publicamDireto } = await getUnidade();
   const publicaDireto = magistrado || CARGOS_PUBLICAM.test(linha?.setor || "") || publicamDireto.some((p) => n.startsWith(p));
-  const chefia = !magistrado && /chefe/i.test(linha?.setor || "") && !/contadoria/i.test(linha?.setor || "");
-  return { nome, magistrado, chefia, publicaDireto, admin: ehAdmin(u) };
+  const chefia = !magistrado && !visitante && /chefe/i.test(linha?.setor || "") && !/contadoria/i.test(linha?.setor || "");
+  return { nome, magistrado, chefia, publicaDireto, admin: ehAdmin(u), visitante };
 }
 
 /**
@@ -67,6 +87,7 @@ export async function perfil(u: User): Promise<{ nome: string; magistrado: boole
  */
 export async function acessoRaioX(u: User): Promise<{ ver: boolean; enviar: boolean; atribuir: boolean }> {
   if (ehAdmin(u)) return { ver: true, enviar: true, atribuir: true };
+  if (await ehVisitante(u)) return { ver: true, enviar: false, atribuir: false };
   if (DEMO_COMO) return { ver: false, enviar: false, atribuir: false };
   if (demoMode || u.demo) return { ver: true, enviar: true, atribuir: true };
   if (await ehMagistrado(u)) return { ver: true, enviar: false, atribuir: true };
@@ -90,6 +111,7 @@ export async function acessoRaioX(u: User): Promise<{ ver: boolean; enviar: bool
  */
 export async function paineisProdutividade(u: User): Promise<{ gabinete: boolean; secretaria: boolean; oficiais: boolean }> {
   if (ehAdmin(u)) return { gabinete: true, secretaria: true, oficiais: true };
+  if (await ehVisitante(u)) return { gabinete: true, secretaria: true, oficiais: true };
   if (DEMO_COMO || demoMode || u.demo) return { gabinete: false, secretaria: false, oficiais: false };
   const { getFichas } = await import("./pessoas");
   const e = u.email.toLowerCase();
