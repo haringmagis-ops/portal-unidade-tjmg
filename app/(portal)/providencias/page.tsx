@@ -57,7 +57,7 @@ function UltimasInteracoes({ lista }: { lista: Providencia[] }) {
 }
 
 /** Faixa dos grandes eventos: botão para quem participa (e para o juiz); "pedir para acompanhar" para os demais. */
-function FaixaEventos({ eventos, euNome, veTudo, hoje, rota }: { eventos: Evento[]; euNome: string; veTudo: boolean; hoje: string; rota: string }) {
+function FaixaEventos({ eventos, euNome, veTudo, hoje, rota, evAtivo = "" }: { eventos: Evento[]; euNome: string; veTudo: boolean; hoje: string; rota: string; evAtivo?: string }) {
   const grandes = eventos.filter((e) => e.grande && eventoAtivo(e, hoje));
   if (!grandes.length) return null;
   return (
@@ -65,9 +65,10 @@ function FaixaEventos({ eventos, euNome, veTudo, hoje, rota }: { eventos: Evento
       <span className="rotulo" style={{ color: "var(--slate)", fontWeight: 600 }}>Grandes eventos</span>
       {grandes.map((e) => {
         const dentro = veTudo || participaDoEvento(e, euNome);
+        const ativo = evAtivo === e.id;
         return dentro ? (
-          <Link key={e.id} className="pv-evento-btn" href={`${rota}?ag=evento#ev-${e.id}`}>
-            ⚖ {e.nome}{participaDoEvento(e, euNome) && !veTudo ? <span className="tn"> · você está na equipe</span> : null}
+          <Link key={e.id} className={`pv-evento-btn${ativo ? " ativo" : ""}`} href={ativo ? rota : `${rota}?ev=${e.id}`} title={ativo ? "Apertar de novo desfaz a seleção" : `Ver só as providências de ${e.nome}`}>
+            ⚖ {e.nome}{ativo ? <span className="tn"> ✕</span> : participaDoEvento(e, euNome) && !veTudo ? <span className="tn"> · você está na equipe</span> : null}
           </Link>
         ) : (
           <PedirAcompanhar key={e.id} id={e.id} nome={`⚖ ${e.nome}`} />
@@ -140,7 +141,7 @@ function CaixaAgrupada({ titulo, sub, grupos, eventos, eu, euNome, hoje, meusSet
   );
 }
 
-export default async function Providencias({ searchParams }: { searchParams: Promise<{ para?: string; ag?: string }> }) {
+export default async function Providencias({ searchParams }: { searchParams: Promise<{ para?: string; ag?: string ; ev?: string }> }) {
   const u = await requireUser();
   const [eu, lista, equipe, setores, juizes, meusSetores, eventos, comandos, sp] = await Promise.all([
     perfil(u),
@@ -163,12 +164,15 @@ export default async function Providencias({ searchParams }: { searchParams: Pro
 
   // Quem está na equipe de um evento vê TODAS as providências dele (lógica de projeto).
   const meusEventos = new Set(eventos.filter((e) => participaDoEvento(e, eu.nome)).map((e) => e.id));
-  const visiveis = veTudo
+  const vePorPapel = veTudo
     ? todas
     : todas.filter((p) =>
         p.por === eu.nome || p.para === eu.nome || p.responsavel === eu.nome ||
         (p.setorDestino && meusSetores.includes(p.setorDestino)) ||
         (p.eventoId && meusEventos.has(p.eventoId)));
+  // Botão do evento apertado: mostra só as providências dele; apertar de novo desfaz (pedido de 11/12).
+  const evSel = sp.ev ? eventos.find((e) => e.id === sp.ev && (veTudo || meusEventos.has(e.id))) : undefined;
+  const visiveis = evSel ? vePorPapel.filter((p) => p.eventoId === evSel.id) : vePorPapel;
 
   const abertas = visiveis.filter(aberta);
   const encerradas = visiveis.filter((p) => !aberta(p));
@@ -203,8 +207,13 @@ export default async function Providencias({ searchParams }: { searchParams: Pro
         </ul>
       </div>
       {erro}
-      <FaixaEventos eventos={eventos} euNome={eu.nome} veTudo={veTudo} hoje={hoje} rota="/providencias" />
+      <FaixaEventos eventos={eventos} euNome={eu.nome} veTudo={veTudo} hoje={hoje} rota="/providencias" evAtivo={evSel?.id || ""} />
       <div className="mesa-main" style={{ marginTop: 14 }}>
+        {evSel && !eu.visitante && (
+          <div className="pv-caixa" style={{ padding: "10px 14px" }}>
+            <EquipeEvento id={evSel.id} criadoPor={evSel.criadoPor} equipe={evSel.equipe} pedidos={evSel.pedidos} gerencia={eu.magistrado || eu.chefia || evSel.criadoPor === eu.nome} nomes={equipe || []} />
+          </div>
+        )}
         {!eu.visitante && (
           <details className="comp-novo">
             <summary className="btn btn-principal">Nova providência</summary>
@@ -214,7 +223,7 @@ export default async function Providencias({ searchParams }: { searchParams: Pro
         <Chips rota="/providencias" ag={ag} filtro={filtro} />
         <CaixaAgrupada
           titulo={`Em aberto — ${abertas.length}`}
-          sub={veTudo ? "tudo da unidade" : "o que você vê: as suas, a fila do seu setor e os eventos de que participa"}
+          sub={evSel ? `só as do evento “${evSel.nome}” — aperte o botão do evento de novo para ver tudo` : veTudo ? "tudo da unidade" : "o que você vê: as suas, a fila do seu setor e os eventos de que participa"}
           grupos={grupos}
           eventos={eventos}
           eu={eu}
@@ -233,6 +242,25 @@ export default async function Providencias({ searchParams }: { searchParams: Pro
             </section>
           </details>
         )}
+        {(() => {
+          const arquivados = eventos.filter((e) => !eventoAtivo(e, hoje) && (veTudo || participaDoEvento(e, eu.nome)));
+          if (!arquivados.length) return null;
+          return (
+            <details className="mesa-encerradas">
+              <summary>Eventos passados e arquivados ({arquivados.length})</summary>
+              <section className="pv-caixa">
+                {arquivados.map((e) => {
+                  const n = todas.filter((p) => p.eventoId === e.id).length;
+                  return (
+                    <p key={e.id} className="sub" style={{ margin: "10px 14px" }}>
+                      ⚖ <b>{e.nome}</b>{e.data ? ` · ${e.data.split("-").reverse().join("/")}` : ""}{e.processo ? ` · ${e.processo}` : ""} · {e.situacao === "encerrada" ? "arquivado" : "a data passou"} · {n === 0 ? "sem providências" : n === 1 ? "1 providência" : `${n} providências`} (nada se apaga; tudo segue no histórico)
+                    </p>
+                  );
+                })}
+              </section>
+            </details>
+          );
+        })()}
         {veTudo && <UltimasInteracoes lista={visiveis} />}
       </div>
     </main>
