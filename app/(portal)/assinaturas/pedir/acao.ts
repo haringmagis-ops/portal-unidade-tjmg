@@ -3,6 +3,7 @@ import { config, demoMode } from "@/lib/config";
 import { entrarNaFila, lerFormulario } from "@/lib/formulario";
 import { requireUser } from "@/lib/user";
 import { incluirConferencia } from "@/lib/conferencia";
+import { ehVisitante } from "@/lib/papel";
 
 export type Estado = {
   ok?: boolean;
@@ -15,6 +16,7 @@ const txt = (f: FormData, k: string) => String(f.get(k) || "").trim().slice(0, 5
 
 export async function enviarPedido(_: Estado, f: FormData): Promise<Estado> {
   const user = await requireUser();
+  if (await ehVisitante(user)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const campos = {
     destino: txt(f, "destino") === "conferencia" ? "conferencia" : "juiz",
     nome: txt(f, "nome"),
