@@ -4,6 +4,7 @@ import { startTransition, useActionState, useEffect, useRef, useState } from "re
 import { interagirProvidencia, mudarProvidencia, pedirProvidencia, type EstadoProv } from "@/app/(portal)/providencias/acao";
 
 export const ORIGENS = ["Despacho com advogado", "Audiência", "Análise de processo", "Outro"];
+const SISTEMAS_PROV = ["eproc", "PJe", "SEEU", "SEI", "BNMP", "Depox"]; // os mesmos do pedido de assinatura
 
 export type ProvView = {
   id: string;
@@ -23,6 +24,7 @@ export type ProvView = {
   responsavel: string;
   comando: string;
   eventoId: string;
+  sistema: string;
   historico: { em: string; por: string; situacao: string; nota: string }[];
 };
 
@@ -136,6 +138,13 @@ export function FormProvidencia({ equipe, setores = [], juizes = [], comandos = 
       <label className="campo">
         <span className="rot">Processo <span className="opc">opcional</span></span>
         <input name="processo" className="ent proc-ent" inputMode="numeric" maxLength={40} defaultValue={i?.processo ?? sg?.processo} placeholder="0000000-00.0000.8.13.0000" />
+      </label>
+      <label className="campo">
+        <span className="rot">Em qual justiça está <span className="opc">opcional</span></span>
+        <select name="sistema" className="ent" defaultValue={i?.sistema || ""}>
+          <option value="">—</option>
+          {SISTEMAS_PROV.map((x) => <option key={x}>{x}</option>)}
+        </select>
       </label>
       <label className="campo">
         <span className="rot">Origem <span className="opc">opcional</span></span>
