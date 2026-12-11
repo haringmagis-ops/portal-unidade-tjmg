@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useActionState, useRef } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { equipeEvento, type EstadoProv } from "@/app/(portal)/providencias/acao";
 
 /** Botão "pedir para acompanhar" de um evento de que a pessoa não participa. */
@@ -58,7 +58,24 @@ export function EquipeEvento({ id, criadoPor, equipe, pedidos, gerencia, nomes }
           <button type="button" aria-label={`Recusar ${n}`} disabled={enviando} onClick={() => mandar("recusar", n)}>✕</button>
         </span>
       ))}
+      {gerencia && <BotaoArquivar enviando={enviando} aoConfirmar={() => mandar("encerrar", "")} />}
       <span aria-live="polite" className="tn">{enviando ? "Salvando…" : estado.erro || ""}</span>
     </div>
+  );
+}
+
+/** Arquivar o evento quando ele passar: dois cliques (o segundo confirma). Nada é apagado — o evento
+ *  sai da faixa e fica guardado em "Eventos passados e arquivados", com as providências no histórico. */
+function BotaoArquivar({ enviando, aoConfirmar }: { enviando: boolean; aoConfirmar: () => void }) {
+  const [confirma, setConfirma] = useState(false);
+  if (!confirma) {
+    return <button type="button" className="btn btn-linha btn-p" disabled={enviando} onClick={() => setConfirma(true)} title="O evento sai da faixa, mas fica arquivado; nada é apagado">Arquivar evento</button>;
+  }
+  return (
+    <span className="nome" style={{ background: "#FBEAE7" }}>
+      arquivar?
+      <button type="button" aria-label="Confirmar arquivamento" disabled={enviando} onClick={aoConfirmar} style={{ color: "var(--c-verde)" }}>✓</button>
+      <button type="button" aria-label="Cancelar" disabled={enviando} onClick={() => setConfirma(false)}>✕</button>
+    </span>
   );
 }
