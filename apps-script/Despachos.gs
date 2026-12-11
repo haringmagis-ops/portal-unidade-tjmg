@@ -60,6 +60,8 @@ function doPost(e) {
   if (p.acao === 'aviso') return json_(aviso_(p));
   if (p.acao === 'assinado') return json_(assinado_(p));
   if (p.acao === 'providencia') return json_(providencia_(p));
+  if (p.acao === 'evento') return json_(evento_(p));
+  if (p.acao === 'comando') return json_(comando_(p));
   if (p.acao === 'despachos') return json_(listaDespachos_(p));
   if (p.acao === 'cancelarDespacho') return json_(cancelarDespacho_(p));
   if (p.acao === 'reagir') return json_(reagir_(p));
@@ -505,9 +507,11 @@ function assinado_(p) {
  * Aba "Providências" (situação atual) + "Providências – histórico" (cada movimento).
  * Instalações antigas: rodar migrarProvidencias2026() UMA vez.
  * ===================================================================== */
-const PROV_COLS = ['ID', 'Criada em', 'Pedida por', 'Para', 'Processo', 'Origem', 'Providência', 'Prazo', 'Urgente', 'Situação', 'Última observação', 'Alterado por', 'Alterado em', 'Setor destino', 'Responsável'];
+const PROV_COLS = ['ID', 'Criada em', 'Pedida por', 'Para', 'Processo', 'Origem', 'Providência', 'Prazo', 'Urgente', 'Situação', 'Última observação', 'Alterado por', 'Alterado em', 'Setor destino', 'Responsável', 'Comando', 'Evento'];
+const EVENTOS_COLS = ['ID', 'Nome', 'Processo', 'Data', 'Criado por', 'Criada em', 'Grande', 'Equipe', 'Pedidos', 'Situação'];
+const COMANDOS_COLS = ['Comando', 'Situação', 'Incluído por', 'Em'];
 const PROV_HIST_COLS = ['ID', 'Quando', 'Quem', 'Situação', 'Observação'];
-const PROV_SIT = ['pendente', 'andamento', 'cumprida', 'ajuste', 'finalizada', 'cancelada'];
+const PROV_SIT = ['pendente', 'andamento', 'aguardando', 'cumprida', 'ajuste', 'finalizada', 'cancelada'];
 
 function abaProv_(nome, cols) {
   const ss = planilhaMural_();
@@ -589,9 +593,10 @@ function providencia_(p) {
     if (p.op === 'criar') {
       if ((!p.para && !p.setor) || !p.descricao) return { erro: 'Dados incompletos.' };
       const id = Utilities.getUuid().slice(0, 8);
-      aba.appendRow([id, agora, p.por || '', p.setor ? '' : p.para, p.processo || '', p.origem || '', p.descricao, p.prazo || '', p.urgente ? 'SIM' : 'NÃO', 'pendente', '', '', '', p.setor || '', '']);
+      aba.appendRow([id, agora, p.por || '', p.setor ? '' : p.para, p.processo || '', p.origem || '', p.descricao, p.prazo || '', p.urgente ? 'SIM' : 'NÃO', 'pendente', '', '', '', p.setor || '', '', p.comando || '', p.evento || '']);
+      if (p.evento) { equipeEventoInclui_(p.evento, p.por || ''); if (p.para) equipeEventoInclui_(p.evento, p.para); }
       hist.appendRow([id, agora, p.por || '', 'pendente', p.setor ? 'Pedido criado para o setor ' + p.setor : 'Pedido criado']);
-      const assunto = (p.urgente ? 'URGENTE – ' : '') + 'Providência pedida por ' + (p.por || 'o juiz') + (p.processo ? ' – ' + p.processo : '');
+      const assunto = (p.urgente ? 'URGENTE – ' : '') + (p.comando ? p.comando + ' – pedido por ' : 'Providência pedida por ') + (p.por || 'o juiz') + (p.processo ? ' – ' + p.processo : '');
       const corpo = (p.por || 'O juiz') + (p.setor ? ' pediu uma providência ao setor ' + p.setor + ' pelo portal.' : ' pediu uma providência a você pelo portal.') + '\n\n' + p.descricao +
         (p.processo ? '\nProcesso: ' + p.processo : '') +
         (p.prazo ? '\nPrazo: ' + dataBr_(p.prazo) : '') +
@@ -650,6 +655,8 @@ function providencia_(p) {
         aba.getRange(linha, 10).setValue('andamento');
         aba.getRange(linha, 12, 1, 2).setValues([[p.por || '', agora]]);
         hist.appendRow([p.id, agora, p.por || '', 'assumida', p.nota || '']);
+        const evAss = aba.getLastColumn() >= 17 ? aba.getRange(linha, 17).getDisplayValue().trim() : '';
+        if (evAss) equipeEventoInclui_(evAss, p.por || '');
         return { ok: true };
       }
       if (p.op === 'comentar') {
@@ -1630,4 +1637,152 @@ function nota_(p) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* =====================================================================
+ * EVENTOS E COMANDOS (Providências 3.0, 11/12/2026) — o evento é um
+ * "projeto" da unidade: tem equipe, e quem está na equipe vê tudo dele.
+ * O catálogo de comandos padroniza os pedidos; o juiz gerencia no portal.
+ * ===================================================================== */
+
+/** Acha a linha de um evento pelo ID. Devolve 0 se não achar. */
+function linhaEvento_(aba, id) {
+  const n = aba.getLastRow() - 1;
+  if (n < 1) return 0;
+  const ids = aba.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0].trim(); });
+  const i = ids.indexOf(String(id).trim());
+  return i < 0 ? 0 : i + 2;
+}
+
+function listaNomes_(txt) {
+  return String(txt || '').split(';').map(function (s) { return s.trim(); }).filter(String);
+}
+
+/** Inclui um nome na equipe do evento (sem duplicar); usada ao pedir/assumir providência do evento. */
+function equipeEventoInclui_(id, nome) {
+  if (!id || !nome) return;
+  try {
+    const aba = abaProv_('Eventos', EVENTOS_COLS);
+    const linha = linhaEvento_(aba, id);
+    if (!linha) return;
+    const eq = listaNomes_(aba.getRange(linha, 8).getDisplayValue());
+    if (eq.indexOf(String(nome).trim()) >= 0) return;
+    eq.push(String(nome).trim());
+    aba.getRange(linha, 8).setValue(eq.join('; '));
+  } catch (err) {}
+}
+
+/** p.op: criar | equipe (acaoEq incluir/retirar) | acompanhar | aprovar | recusar | encerrar */
+function evento_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const aba = abaProv_('Eventos', EVENTOS_COLS);
+    const agora = agoraTxt_();
+    if (p.op === 'criar') {
+      if (!p.nome) return { erro: 'Dê um nome ao evento.' };
+      const id = 'ev' + Utilities.getUuid().slice(0, 6);
+      const equipe = listaNomes_((p.equipe || []).join ? (p.equipe || []).join('; ') : p.equipe);
+      if (p.por && equipe.indexOf(p.por) < 0) equipe.unshift(p.por);
+      aba.appendRow([id, p.nome, p.processo || '', p.data || '', p.por || '', agora, p.grande ? 'SIM' : '', equipe.join('; '), '', 'aberta']);
+      return { ok: true, id: id };
+    }
+    const linha = linhaEvento_(aba, p.id);
+    if (!linha) return { erro: 'Evento não encontrado.' };
+    const r = aba.getRange(linha, 1, 1, 10).getDisplayValues()[0];
+    const equipe = listaNomes_(r[7]);
+    const pedidos = listaNomes_(r[8]);
+    const nome = String(p.nome || '').trim();
+    if (p.op === 'equipe') {
+      if (!nome) return { erro: 'Diga quem.' };
+      if (p.acaoEq === 'retirar') {
+        aba.getRange(linha, 8).setValue(equipe.filter(function (x) { return x !== nome; }).join('; '));
+        return { ok: true };
+      }
+      if (equipe.indexOf(nome) < 0) equipe.push(nome);
+      aba.getRange(linha, 8).setValue(equipe.join('; '));
+      avisarProv_(nome, 'Você entrou na equipe do evento ' + r[1],
+        (p.por || 'A chefia') + ' atrelou você ao evento "' + r[1] + '"' + (r[3] ? ' (' + dataBr_(r[3]) + ')' : '') + '. Você passa a ver todas as providências dele no portal.');
+      return { ok: true };
+    }
+    if (p.op === 'acompanhar') {
+      if (!nome) return { erro: 'Diga quem.' };
+      if (equipe.indexOf(nome) >= 0) return { erro: 'Você já está na equipe.' };
+      if (pedidos.indexOf(nome) < 0) pedidos.push(nome);
+      aba.getRange(linha, 9).setValue(pedidos.join('; '));
+      avisarProv_(r[4], 'Pedido para acompanhar o evento ' + r[1],
+        nome + ' pediu para acompanhar o evento "' + r[1] + '". Aprove ou recuse no portal (quem criou, a chefia ou o juiz).');
+      return { ok: true };
+    }
+    if (p.op === 'aprovar' || p.op === 'recusar') {
+      if (!nome) return { erro: 'Diga quem.' };
+      aba.getRange(linha, 9).setValue(pedidos.filter(function (x) { return x !== nome; }).join('; '));
+      if (p.op === 'aprovar') {
+        if (equipe.indexOf(nome) < 0) equipe.push(nome);
+        aba.getRange(linha, 8).setValue(equipe.join('; '));
+        avisarProv_(nome, 'Você entrou na equipe do evento ' + r[1],
+          (p.por || 'A chefia') + ' aprovou o seu pedido para acompanhar o evento "' + r[1] + '".');
+      }
+      return { ok: true };
+    }
+    if (p.op === 'encerrar') {
+      aba.getRange(linha, 10).setValue('encerrada');
+      return { ok: true };
+    }
+    return { erro: 'Operação inválida.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** p.op: incluir | retirar — o catálogo de comandos, gerenciado pelo juiz na aba Magistrado. */
+function comando_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const aba = abaProv_('Comandos', COMANDOS_COLS);
+    const agora = agoraTxt_();
+    const nome = String(p.nome || '').trim();
+    if (!nome) return { erro: 'Diga o comando.' };
+    const n = aba.getLastRow() - 1;
+    const linhas = n > 0 ? aba.getRange(2, 1, n, 2).getDisplayValues() : [];
+    const i = linhas.findIndex(function (r) { return r[0].trim().toLowerCase() === nome.toLowerCase(); });
+    if (p.op === 'incluir') {
+      if (i >= 0) { aba.getRange(i + 2, 2).setValue('ativo'); return { ok: true }; }
+      aba.appendRow([nome, 'ativo', p.por || '', agora]);
+      return { ok: true };
+    }
+    if (p.op === 'retirar') {
+      if (i < 0) return { erro: 'Comando não encontrado.' };
+      aba.getRange(i + 2, 2).setValue('retirado');
+      return { ok: true };
+    }
+    return { erro: 'Operação inválida.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ------- Migração 11/12/2026 (Providências 3.0): rodar UMA vez no editor ------- */
+/** Acrescenta as colunas Comando e Evento à aba Providências, cria as abas
+ *  Eventos e Comandos e semeia o catálogo inicial (edite à vontade na aba Comandos). */
+function migrarProvidencias3() {
+  const log = [];
+  const prov = planilhaMural_().getSheetByName('Providências');
+  if (prov) {
+    const head = prov.getRange(1, 1, 1, prov.getLastColumn()).getDisplayValues()[0];
+    if (head.indexOf('Comando') < 0) { prov.getRange(1, head.length + 1).setValue('Comando').setFontWeight('bold'); log.push('Providências: coluna Comando criada.'); }
+    if (head.indexOf('Evento') < 0) { prov.getRange(1, head.indexOf('Comando') < 0 ? head.length + 2 : head.length + 1).setValue('Evento').setFontWeight('bold'); log.push('Providências: coluna Evento criada.'); }
+  }
+  abaProv_('Eventos', EVENTOS_COLS);
+  const cm = abaProv_('Comandos', COMANDOS_COLS);
+  if (cm.getLastRow() < 2) {
+    const agora = agoraTxt_();
+    ['Expedir ofício', 'Requisitar réu preso', 'Intimar', 'Expedir mandado', 'Certificar', 'Juntar documento',
+     'Elaborar minuta', 'Agendar / reservar', 'Contatar por telefone', 'Expedir alvará', 'Preparar audiência', 'Elaborar cálculo']
+      .forEach(function (c) { cm.appendRow([c, 'ativo', 'migração 11/12', agora]); });
+    log.push('Comandos: catálogo inicial com 12 comandos.');
+  }
+  Logger.log(log.join('\n') || 'Nada a mudar.');
+  return log;
 }
