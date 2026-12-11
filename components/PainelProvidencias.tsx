@@ -2,9 +2,10 @@ import Link from "next/link";
 import type { Providencia } from "@/lib/providencias";
 import { Vazio } from "@/components/Vazio";
 import { FormProvidencia, ProvidenciaItem } from "@/components/Providencias";
+import { LinhaProv } from "@/components/LinhaProv";
 
 const dataIso = (s: string) => s.replace(/^(\d{2})\/(\d{2})\/(\d{4})(.*)$/, "$3-$2-$1$4");
-const comServidor = (p: Providencia) => p.situacao === "pendente" || p.situacao === "andamento" || p.situacao === "ajuste";
+const comServidor = (p: Providencia) => p.situacao === "pendente" || p.situacao === "andamento" || p.situacao === "aguardando" || p.situacao === "ajuste";
 const aberta = (p: Providencia) => comServidor(p) || p.situacao === "cumprida";
 const recentes = (l: Providencia[], n: number) => l.filter((p) => !aberta(p)).sort((a, b) => dataIso(b.alteradoEm || b.em).localeCompare(dataIso(a.alteradoEm || a.em))).slice(0, n);
 const ordenar = (l: Providencia[]) =>
@@ -28,11 +29,17 @@ export function FilaDoSetor({ eu, lista, hoje, setores }: { eu: Eu; lista: Provi
       <h2 id="fs-ab" className="sec">Fila do meu setor</h2>
       <p className="sub">Pedidos feitos ao seu setor, ainda sem responsável. Quando alguém assume, o pedido sai da fila dos demais.</p>
       {fila.length === 0 && <Vazio tom="ok">Nenhum pedido aguardando no seu setor.</Vazio>}
-      {fila.map((p) => <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover={false} magistrado={false} euNome={eu.nome} podeAssumir />)}
+      {fila.length > 0 && (
+        <div className="pv-caixa" style={{ borderTop: "3px solid var(--ink)" }}>
+          {fila.map((p) => <LinhaProv key={p.id} p={p} hoje={hoje} euNome={eu.nome} podeAssumir />)}
+        </div>
+      )}
       {comColegas.length > 0 && (
         <details className="prov-hist">
           <summary>Assumidas por colegas do setor ({comColegas.length})</summary>
-          {comColegas.map((p) => <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover={false} magistrado={false} euNome={eu.nome} />)}
+          <div className="pv-caixa">
+            {comColegas.map((p) => <LinhaProv key={p.id} p={p} hoje={hoje} euNome={eu.nome} />)}
+          </div>
         </details>
       )}
     </section>
