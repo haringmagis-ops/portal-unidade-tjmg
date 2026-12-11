@@ -5,6 +5,7 @@ import { ehVisitante, perfil } from "@/lib/papel";
 import { nomesEquipe } from "@/lib/tarefas";
 import { setoresProvidencia } from "@/lib/pessoas";
 import { getProvidencias, gravarProvidencia, ORIGENS, SITUACOES_PROV, type SituacaoProv } from "@/lib/providencias";
+import { getComandos, getEventos, gravarEvento, participaDoEvento } from "@/lib/eventos";
 
 export type EstadoProv = { ok?: boolean; erro?: string; vez?: number; avisado?: number };
 
@@ -25,6 +26,7 @@ function lerCampos(f: FormData) {
     setor: t(f, "setor", 120),
     processo: t(f, "processo", 40),
     origem: t(f, "origem", 40),
+    comando: t(f, "comando", 80),
     descricao: t(f, "descricao", 2000),
     prazo: t(f, "prazo", 10),
     urgente: t(f, "urgente") === "1",
@@ -39,6 +41,7 @@ async function validar(d: ReturnType<typeof lerCampos>) {
   if (!d.descricao) return "Descreva a providência.";
   if (d.origem && !(ORIGENS as readonly string[]).includes(d.origem)) return "Origem inválida.";
   if (d.prazo && !/^\d{4}-\d{2}-\d{2}$/.test(d.prazo)) return "Prazo inválido.";
+  if (d.comando && !(await getComandos()).includes(d.comando)) return "Comando fora do catálogo. Recarregue a página.";
   return "";
 }
 
@@ -70,7 +73,20 @@ export async function pedirProvidencia(antes: EstadoProv, f: FormData): Promise<
     revalidar();
     return { ok: true, vez: (antes.vez || 0) + 1, avisado: r.avisado };
   }
-  const r = await gravarProvidencia("criar", { ...d, por: eu.nome });
+  // Evento (Providências 3.0): um existente, ou "novo" criado junto com o pedido.
+  let eventoId = t(f, "evento", 40);
+  if (eventoId === "novo") {
+    const nome = t(f, "eventoNome", 80);
+    if (!nome) return { erro: "Dê um nome ao evento." };
+    const dataEv = t(f, "eventoData", 10);
+    if (dataEv && !/^\d{4}-\d{2}-\d{2}$/.test(dataEv)) return { erro: "Data do evento inválida." };
+    const ev = await gravarEvento("criar", { por: eu.nome, nome, processo: d.processo, data: dataEv, grande: t(f, "eventoGrande") === "1" });
+    if (!ev.ok || !ev.id) return { erro: ev.erro || "Não foi possível criar o evento." };
+    eventoId = ev.id;
+  } else if (eventoId && !(await getEventos()).some((e) => e.id === eventoId)) {
+    return { erro: "Evento não encontrado. Recarregue a página." };
+  }
+  const r = await gravarProvidencia("criar", { ...d, eventoId, por: eu.nome });
   if (!r.ok) return { erro: r.erro || "Não foi possível salvar." };
   revalidar();
   return { ok: true, vez: (antes.vez || 0) + 1, avisado: r.avisado };
@@ -91,7 +107,7 @@ export async function mudarProvidencia(antes: EstadoProv, f: FormData): Promise<
   const atual = (await getProvidencias()).find((p) => p.id === id);
   if (!atual) return { erro: "Providência não encontrada. Recarregue a página." };
   const minha = atual.para === eu.nome || atual.responsavel === eu.nome;
-  const doServidor: SituacaoProv[] = ["andamento", "cumprida"];
+  const doServidor: SituacaoProv[] = ["andamento", "aguardando", "cumprida"];
   const doJuiz: SituacaoProv[] = ["ajuste", "finalizada", "cancelada"];
   if (doServidor.includes(situacao)) {
     if (!minha && !podeConferir(eu, atual)) return { erro: "Esta providência é de outra pessoa." };
@@ -135,6 +151,39 @@ export async function interagirProvidencia(antes: EstadoProv, f: FormData): Prom
   }
   const r = await gravarProvidencia(op as "assumir" | "comentar" | "devolver", { id, nota: nota || undefined, por: eu.nome });
   if (!r.ok) return { erro: r.erro || "Não foi possível salvar." };
+  revalidar();
+  return { ok: true, vez: (antes.vez || 0) + 1 };
+}
+
+/**
+ * A equipe do evento (lógica de projeto): o criador, a chefia ou o juiz atrelam e
+ * retiram servidores e decidem os pedidos de acompanhamento; qualquer servidor
+ * pode pedir para acompanhar. Quem está na equipe vê tudo do evento.
+ */
+export async function equipeEvento(antes: EstadoProv, f: FormData): Promise<EstadoProv> {
+  const u = await requireUser();
+  if (await ehVisitante(u)) return { erro: "Juiz visitante tem acesso somente de leitura." };
+  const eu = await perfil(u);
+  const id = t(f, "id", 40);
+  const op = t(f, "op", 20) as "equipe" | "acompanhar" | "aprovar" | "recusar" | "encerrar";
+  const quem = t(f, "quem", 120);
+  const acaoEq = t(f, "acaoEq", 10) as "incluir" | "retirar";
+  const ev = (await getEventos()).find((e) => e.id === id);
+  if (!ev) return { erro: "Evento não encontrado. Recarregue a página." };
+  const gerencia = eu.magistrado || eu.chefia || ev.criadoPor === eu.nome;
+  if (op === "acompanhar") {
+    if (participaDoEvento(ev, eu.nome)) return { erro: "Você já está na equipe." };
+    const r = await gravarEvento("acompanhar", { por: eu.nome, id, quem: eu.nome });
+    if (!r.ok) return { erro: r.erro || "Não foi possível salvar." };
+  } else if (op === "equipe" || op === "aprovar" || op === "recusar" || op === "encerrar") {
+    if (!gerencia) return { erro: "Só quem criou o evento, a chefia ou o juiz mexem na equipe." };
+    if (op !== "encerrar" && !quem) return { erro: "Diga quem." };
+    if (op === "equipe" && acaoEq === "incluir" && !(await nomesEquipe()).includes(quem)) return { erro: "Pessoa não encontrada na equipe da unidade." };
+    const r = await gravarEvento(op, { por: eu.nome, id, quem, acaoEq });
+    if (!r.ok) return { erro: r.erro || "Não foi possível salvar." };
+  } else {
+    return { erro: "Ação inválida." };
+  }
   revalidar();
   return { ok: true, vez: (antes.vez || 0) + 1 };
 }
