@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/user";
-import { ehAdmin, perfil } from "@/lib/papel";
+import { ehVisitante, ehAdmin, perfil } from "@/lib/papel";
 import { ymd } from "@/lib/datas";
 import {
   decidirParabens,
@@ -25,6 +25,7 @@ function atualizar() {
 /** Colega manda parabéns. O e-mail de quem faz aniversário nunca passa pelo navegador: é lido aqui. */
 export async function darParabens(linha: number, texto: string): Promise<R> {
   const u = await requireUser();
+  if (await ehVisitante(u)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const hoje = ymd();
   const a = deHoje(await getAniversariantes(0), hoje).find((x) => x.linha === Number(linha));
   if (!a || !recebeFaixa(a)) return { erro: "Este aniversário não está disponível hoje." };
