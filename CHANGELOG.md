@@ -2,6 +2,13 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-10 — versão 1.9
+
+- **Juiz visitante (papel de leitura):** na aba **Acessos**, um juiz cadastrado com o setor **"Juiz visitante"** passa a ver tudo do dia a dia — a Minha mesa do magistrado (com o aviso "Visão de leitura do juiz visitante"), as filas, o Canal consolidado, a pauta, o Raio-X, a Produtividade e os Números — **sem poder alterar nada**: os botões somem e todas as ações de escrita (providências, pedidos de assinatura, despachos com advogados, compromissos, avisos, fotos, preparo de pauta, parabéns, prioridades) respondem "Juiz visitante tem acesso somente de leitura". Ele também não vê as telas de administrador (Pessoas, Usuários, Aniversários). Rótulo no topo: "Juiz visitante · leitura". Já o setor **"Juiz"** segue sendo o juiz pleno. Para testar em demonstração: `DEMO_VISITANTE=1`.
+- **Quadros de carga por prefixo de setor:** o quadro "quem está com o quê" da chefia soma os setores que começam com o prefixo (ex.: "Secretaria" cobre "Secretaria Cível" e "Secretaria Criminal"), para unidades que preferem setores achatados em vez de subsetores.
+- **Se a sua planilha valida a coluna C de Acessos por lista:** acrescente "Juiz visitante" à lista de valores permitidos (em Ouro Branco a migração fez isso sozinha).
+- **O que a unidade precisa fazer:** nada além do acima. Apps Script: **não**.
+
 ## 2026-12-10 — versão 1.8
 
 - **Despachos com advogados na Minha mesa do magistrado:** cartão na coluna lateral com os próximos 6 agendamentos da advocacia (nome, processo, "hoje 14:05" / "sáb., 12/12…"), além do despacho do dia que já aparecia no "Agora".
