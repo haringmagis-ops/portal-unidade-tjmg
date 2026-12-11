@@ -84,7 +84,7 @@ a { color: var(--petrol); }
 
 /* ---------------- superfícies ---------------- */
 .painel, .c-kpi, .cartao, .cartao-t, .num-cartao, .mag-resumo a, .rapido a, .c-sis-item,
-.prior, .equipe, .prep, .pv-kpis > *, .prod-kpis > *, .porta, .link-item, .diretriz, .hip-opcao, .pes-item {
+.prior, .equipe, .prep, .pv-kpis > *, .prod-kpis > *, .porta, .link-item, .diretriz, .hip-opcao {
   border-radius: var(--gov-raio) !important;
 }
 .painel, .c-kpi, .cartao, .cartao-t, .num-cartao, .mag-resumo a { border: 0 !important; box-shadow: none; background: #fff; }
@@ -193,9 +193,11 @@ h2.sec { background: var(--azul-fundo); color: #163E70; padding: 10px 16px; bord
 .porta-ic { background: var(--azul-fundo) !important; color: var(--azul) !important; }
 
 /* ---------------- linha escura no topo das caixas (dá forma aos cartões) ---------------- */
-.painel, .c-kpi, .cartao, .cartao-t, .num-cartao, .mag-resumo a, .prior, .equipe, .prep, .porta, .pes-item, .diretriz, .hip-opcao, .link-item {
+.painel, .c-kpi, .cartao, .cartao-t, .num-cartao, .mag-resumo a, .prior, .equipe, .prep, .porta, .diretriz, .hip-opcao, .link-item {
   border-top: 3px solid var(--ink) !important;
 }
+/* Pessoas: a linha escura fica só no topo da lista (o painel); cada ficha é uma linha simples (pedido de 11/12). */
+.pes-item { border-top: 0 !important; border-radius: 0 !important; }
 .c-kpi:hover { border-top: 3px solid var(--ink) !important; }
 .c-kpi.urg, .c-kpi.urg:hover { border-top: 3px solid var(--urgent) !important; }
 .c-kpi.atencao, .c-kpi.atencao:hover { border-top: 3px solid #A9781F !important; }
