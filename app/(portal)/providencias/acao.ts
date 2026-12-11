@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/user";
-import { perfil } from "@/lib/papel";
+import { ehVisitante, perfil } from "@/lib/papel";
 import { nomesEquipe } from "@/lib/tarefas";
 import { setoresProvidencia } from "@/lib/pessoas";
 import { getProvidencias, gravarProvidencia, ORIGENS, SITUACOES_PROV, type SituacaoProv } from "@/lib/providencias";
@@ -45,6 +45,7 @@ async function validar(d: ReturnType<typeof lerCampos>) {
 /** Qualquer servidor logado pede uma providência — a um colaborador ou a um setor inteiro. */
 export async function pedirProvidencia(antes: EstadoProv, f: FormData): Promise<EstadoProv> {
   const u = await requireUser();
+  if (await ehVisitante(u)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(u);
   const d = lerCampos(f);
   const erro = await validar(d);
@@ -81,6 +82,7 @@ export async function pedirProvidencia(antes: EstadoProv, f: FormData): Promise<
  */
 export async function mudarProvidencia(antes: EstadoProv, f: FormData): Promise<EstadoProv> {
   const u = await requireUser();
+  if (await ehVisitante(u)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(u);
   const id = t(f, "id", 40);
   const situacao = t(f, "situacao") as SituacaoProv;
@@ -112,6 +114,7 @@ export async function mudarProvidencia(antes: EstadoProv, f: FormData): Promise<
  */
 export async function interagirProvidencia(antes: EstadoProv, f: FormData): Promise<EstadoProv> {
   const u = await requireUser();
+  if (await ehVisitante(u)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(u);
   const id = t(f, "id", 40);
   const op = t(f, "op", 20);
