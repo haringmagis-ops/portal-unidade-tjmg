@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requireUser } from "@/lib/user";
-import { perfil } from "@/lib/papel";
+import { ehVisitante, perfil } from "@/lib/papel";
 import { gravarFoto } from "@/lib/fotos";
 
 export type EstadoFoto = { ok?: boolean; erro?: string; situacao?: string; vez?: number };
@@ -13,6 +13,7 @@ function revalidar() {
 
 export async function enviarFoto(d: { base64: string; tipo: string; legenda: string }): Promise<EstadoFoto> {
   const user = await requireUser();
+  if (await ehVisitante(user)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(user);
   if (!/^image\/(jpeg|png|webp)$/.test(d.tipo)) return { erro: "Envie uma imagem JPG, PNG ou WebP." };
   if (!d.base64 || d.base64.length > 1_400_000) return { erro: "A foto ficou grande demais. Tente outra." };
