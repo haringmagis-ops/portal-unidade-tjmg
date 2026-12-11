@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { authConfigured } from "@/lib/config";
-import { advogadoCadastrado, janela } from "@/lib/oab";
+import { advogadoCadastrado, janela, meusPedidos, SITUACAO_OAB } from "@/lib/oab";
 import { entrarOAB } from "@/app/acoes";
 import { IconeGoogle, IconeCalendario, IconeFila, IconeSeta } from "@/components/icones";
 import { OabShell, sessaoOAB } from "@/components/OabShell";
@@ -13,6 +13,7 @@ export default async function AreaOAB() {
   const { email } = await sessaoOAB();
   const j = janela();
   const cadastrado = await advogadoCadastrado(email);
+  const pedidos = email ? await meusPedidos(email).catch(() => []) : [];
 
   return (
     <OabShell
@@ -65,6 +66,21 @@ export default async function AreaOAB() {
             </Link>
           </section>
         </div>
+      )}
+      {email && pedidos.length > 0 && (
+        <section className="cartao oab-pedidos" aria-label="Seus pedidos de prioridade">
+          <h2>Seus pedidos de prioridade</h2>
+          <p className="muted" style={{ margin: "2px 0 10px", fontSize: 13.5 }}>Como está cada pedido seu dos últimos dois meses. "Na fila" = recebido e aguardando; "Em apreciação" = a equipe está cuidando; "Concluído" = analisado pelo Juízo.</p>
+          <ul className="oab-pedidos-lista">
+            {pedidos.map((p, i) => (
+              <li key={i}>
+                <span className="oab-ped-proc">{p.processo}</span>
+                <span className="muted tn">{p.tipo === "mensal" ? "indicação do mês" : "pedido avulso"} · {p.quando}</span>
+                <span className={`etq-c ${p.situacao === "concluido" ? "verde" : p.situacao === "apreciacao" ? "cinza" : "ambar"}`}>{SITUACAO_OAB[p.situacao]}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </OabShell>
   );
