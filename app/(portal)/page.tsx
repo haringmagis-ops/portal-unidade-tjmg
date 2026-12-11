@@ -193,12 +193,12 @@ export default async function Inicio() {
             <div className="tabela-rolar">
               <table className="c-pauta">
                 <thead>
-                  <tr><th>Horário</th><th>Processo</th><th>Compromisso</th><th>Situação</th><th>Preparo</th></tr>
+                  <tr><th>Horário</th><th>Compromisso</th><th>Situação</th><th>Preparo</th></tr>
                 </thead>
                 <tbody>
-                  <tr className="c-grupo"><td colSpan={5}>GABINETE{dia ? <span> {dia.audiencias.length === 1 ? "1 compromisso" : `${dia.audiencias.length} compromissos`}</span> : null}</td></tr>
-                  {!dia && <tr><td colSpan={5} className="c-vazio erro">Não foi possível ler a agenda agora.</td></tr>}
-                  {dia && dia.audiencias.length === 0 && <tr><td colSpan={5} className="c-vazio">Nenhum compromisso hoje.</td></tr>}
+                  <tr className="c-grupo"><td colSpan={4}>GABINETE{dia ? <span> {dia.audiencias.length === 1 ? "1 compromisso" : `${dia.audiencias.length} compromissos`}</span> : null}</td></tr>
+                  {!dia && <tr><td colSpan={4} className="c-vazio erro">Não foi possível ler a agenda agora.</td></tr>}
+                  {dia && dia.audiencias.length === 0 && <tr><td colSpan={4} className="c-vazio">Nenhum compromisso hoje.</td></tr>}
                   {dia?.audiencias.map((a) => {
                     const est = estadoDe(a, agoraMs);
                     const ehProx = proxima?.id === a.id;
@@ -206,7 +206,6 @@ export default async function Inicio() {
                     return (
                       <tr key={a.id} className={`${est}${ehProx ? " proxima" : ""}`}>
                         <td className="tn c-hora">{hm(a.start)}<small>{hm(a.end)}</small></td>
-                        <td className="tn">{a.proc || <span className="muted">–</span>}</td>
                         <td>{a.title}<small>{TIPOS[a.tipo]}</small></td>
                         <td><span className={`etq-c ${ehProx ? "verde" : est === "atual" ? "vermelho" : "cinza"}`}>{ehProx ? "Próxima" : est === "atual" ? "Agora" : est === "passou" ? "Encerrada" : "Agendada"}</span></td>
                         <td>
@@ -221,8 +220,8 @@ export default async function Inicio() {
                       </tr>
                     );
                   })}
-                  <tr className="c-grupo"><td colSpan={5}>CEJUSC</td></tr>
-                  <tr><td colSpan={5} className="c-vazio">A agenda do CEJUSC aparecerá aqui. Disponível em breve.</td></tr>
+                  <tr className="c-grupo"><td colSpan={4}>CEJUSC</td></tr>
+                  <tr><td colSpan={4} className="c-vazio">A agenda do CEJUSC aparecerá aqui. Disponível em breve.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -463,3 +462,4 @@ export default async function Inicio() {
     </main>
   );
 }
+
