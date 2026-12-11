@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/user";
-import { perfil } from "@/lib/papel";
+import { ehVisitante, perfil } from "@/lib/papel";
 import { gravarPreparo, INTIMACAO, ITENS, SITUACOES, type Participante, type Preparo, type Situacao } from "@/lib/preparo";
 
 export type EstadoPrep = { ok?: boolean; erro?: string; vez?: number };
@@ -14,6 +14,7 @@ type Base = { id: string; data: string; titulo: string; processo: string };
 
 export async function assumirPreparo(b: Base, forcar = false): Promise<EstadoPrep> {
   const user = await requireUser();
+  if (await ehVisitante(user)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(user);
   const r = await gravarPreparo({ op: "assumir", ...b, por: eu.nome, email: user.email, forcar });
   if (r.ok) revalidar();
@@ -22,6 +23,7 @@ export async function assumirPreparo(b: Base, forcar = false): Promise<EstadoPre
 
 export async function liberarPreparo(b: Base): Promise<EstadoPrep> {
   const user = await requireUser();
+  if (await ehVisitante(user)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(user);
   const r = await gravarPreparo({ op: "liberar", ...b, por: eu.nome, email: user.email });
   if (r.ok) revalidar();
@@ -33,6 +35,7 @@ export async function salvarPreparo(
   d: { situacao: Situacao; itens: Preparo["itens"]; participantes: Participante[]; obs: string },
 ): Promise<EstadoPrep> {
   const user = await requireUser();
+  if (await ehVisitante(user)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(user);
   if (!(d.situacao in SITUACOES)) return { erro: "Situação inválida." };
   const chaves = new Set<string>(ITENS.map((i) => i.k));
