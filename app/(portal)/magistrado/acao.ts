@@ -61,3 +61,19 @@ export async function cancelarDespachoJuiz(_: EstadoAssin, f: FormData): Promise
   for (const p of ["/magistrado", "/pauta", "/"]) revalidatePath(p);
   return { ok: true };
 }
+
+/** Catálogo de comandos das providências: só o administrador (o juiz) inclui e retira. */
+export async function mudarCatalogo(_: EstadoAssin, f: FormData): Promise<EstadoAssin> {
+  const u = await requireUser();
+  const { ehAdmin, perfil } = await import("@/lib/papel");
+  if (!ehAdmin(u)) return { erro: "Só o juiz administrador mexe no catálogo." };
+  const op = t(f, "op", 10);
+  const nome = t(f, "nome", 80);
+  if ((op !== "incluir" && op !== "retirar") || !nome) return { erro: "Pedido inválido." };
+  const { gravarComando } = await import("@/lib/eventos");
+  const eu = await perfil(u);
+  const r = await gravarComando(op as "incluir" | "retirar", nome, eu.nome);
+  if (!r.ok) return { erro: r.erro || "Não foi possível salvar." };
+  for (const p of ["/magistrado", "/providencias", "/mesa"]) revalidatePath(p);
+  return { ok: true };
+}
