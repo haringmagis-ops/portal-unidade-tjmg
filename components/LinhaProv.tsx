@@ -1,4 +1,5 @@
 import { ProvidenciaItem, type ProvView } from "./Providencias";
+import { apresentarTexto } from "@/lib/texto";
 
 /**
  * Providência "fechadinha" (Providências 3.0): uma linha com comando, processo,
@@ -26,7 +27,8 @@ export function LinhaProv({ p, hoje, eventoNome = "", mostrarEvento = true, abri
   const comServidor = p.situacao === "pendente" || p.situacao === "andamento" || p.situacao === "aguardando" || p.situacao === "ajuste";
   const urgente = p.urgente && comServidor;
   const vencida = comServidor && p.prazo && p.prazo < hoje;
-  const titulo = p.comando || (p.descricao.length > 70 ? p.descricao.slice(0, 67) + "…" : p.descricao);
+  const descA = apresentarTexto(p.descricao);
+  const titulo = p.comando || (descA.length > 70 ? descA.slice(0, 67) + "…" : descA);
   const destino = p.para ? primeiro(p.para) : p.setorDestino;
   return (
     <details className={`pv-linha ${urgente ? "urgente" : ""}`} open={abrir || undefined}>
@@ -34,7 +36,7 @@ export function LinhaProv({ p, hoje, eventoNome = "", mostrarEvento = true, abri
         <span className="pv-urg" aria-hidden>{urgente ? "!" : ""}</span>
         <span className="pv-tit">
           <b>{titulo}</b>
-          {p.comando && p.descricao && <span className="pv-det"> · {p.descricao.length > 60 ? p.descricao.slice(0, 57) + "…" : p.descricao}</span>}
+          {p.comando && descA && <span className="pv-det"> · {descA.length > 60 ? descA.slice(0, 57) + "…" : descA}</span>}
           {p.processo && <span className="pv-det"> · {p.processo}</span>}
           {mostrarEvento && eventoNome && <span className="pv-ev">{eventoNome}</span>}
         </span>
