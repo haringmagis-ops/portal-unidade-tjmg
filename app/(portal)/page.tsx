@@ -117,11 +117,15 @@ export default async function Inicio() {
           </p>
         </div>
         <div className="c-acoes">
-          <Link href="/avisos" className="btn btn-linha">Enviar aviso</Link>
+          <Link href="/avisos" className="btn btn-linha">Aviso</Link>
           <Link href="/assinaturas/pedir" className="btn btn-urgente">
             <IconeCaneta size={16} />
-            Pedir assinatura urgente
+            Assinatura
           </Link>
+          <Link href="/providencias" className="btn btn-linha">Providência</Link>
+          <Link href="/compromissos" className="btn btn-linha">Compromisso</Link>
+          <Link href="/despachos/agendar" className="btn btn-linha">Despacho</Link>
+          <Link href="/fotos" className="btn btn-linha">Foto da comarca</Link>
         </div>
       </div>
 
