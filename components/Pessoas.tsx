@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { removerAdvogado, removerPessoa, salvarAdvogado, salvarPessoa, type Estado } from "@/app/(portal)/pessoas/acao";
 
-const PERFIS = ["Juiz", "Assessor", "Chefe de Secretaria", "Chefe de Contadoria", "Servidor", "Estagiário", "Colaborador", "Outros"];
+const PERFIS = ["Juiz", "Juiz visitante", "Assessor", "Chefe de Secretaria", "Chefe de Contadoria", "Servidor", "Estagiário", "Colaborador", "Outros"];
 const SETORES = ["Juiz", "Gabinete", "Secretaria", "Contadoria", "CEJUSC", "Apoio", "Outros juízes", "Outros"];
 
 export type FichaView = {
