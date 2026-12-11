@@ -5,10 +5,15 @@ import { perfil } from "@/lib/papel";
 import { nomesEquipe, nomesJuizes } from "@/lib/tarefas";
 import { setoresDe, setoresProvidencia } from "@/lib/pessoas";
 import { aberta, comServidor, getProvidencias, type Providencia } from "@/lib/providencias";
+import { eventoAtivo, getComandos, getEventos, participaDoEvento, type Evento } from "@/lib/eventos";
+import { agruparProv, CRITERIOS, type Criterio } from "@/lib/agruparProv";
+import { LinhaProv } from "@/components/LinhaProv";
+import { EquipeEvento, PedirAcompanhar } from "@/components/Eventos";
+import Link from "next/link";
 import { ymd } from "@/lib/datas";
 import { seguro } from "@/lib/seguro";
 import { Vazio } from "@/components/Vazio";
-import { FilaDoSetor, ProvidenciasPedidas, ProvidenciasRecebidas } from "@/components/PainelProvidencias";
+import { FormProvidencia } from "@/components/Providencias";
 
 export const metadata: Metadata = { title: "Providências" };
 
@@ -51,82 +56,184 @@ function UltimasInteracoes({ lista }: { lista: Providencia[] }) {
   );
 }
 
-export default async function Providencias({ searchParams }: { searchParams: Promise<{ para?: string }> }) {
+/** Faixa dos grandes eventos: botão para quem participa (e para o juiz); "pedir para acompanhar" para os demais. */
+function FaixaEventos({ eventos, euNome, veTudo, hoje, rota }: { eventos: Evento[]; euNome: string; veTudo: boolean; hoje: string; rota: string }) {
+  const grandes = eventos.filter((e) => e.grande && eventoAtivo(e, hoje));
+  if (!grandes.length) return null;
+  return (
+    <div className="pv-eventos">
+      <span className="rotulo" style={{ color: "var(--slate)", fontWeight: 600 }}>Grandes eventos</span>
+      {grandes.map((e) => {
+        const dentro = veTudo || participaDoEvento(e, euNome);
+        return dentro ? (
+          <Link key={e.id} className="pv-evento-btn" href={`${rota}?ag=evento#ev-${e.id}`}>
+            ⚖ {e.nome}{participaDoEvento(e, euNome) && !veTudo ? <span className="tn"> · você está na equipe</span> : null}
+          </Link>
+        ) : (
+          <PedirAcompanhar key={e.id} id={e.id} nome={`⚖ ${e.nome}`} />
+        );
+      })}
+    </div>
+  );
+}
+
+/** Chips de agrupamento (links ?ag=…). */
+function Chips({ rota, ag, filtro }: { rota: string; ag: Criterio; filtro: string }) {
+  return (
+    <div className="pv-chips">
+      <span className="rotulo">Agrupar por:</span>
+      {(Object.keys(CRITERIOS) as Criterio[]).map((c) => (
+        <Link key={c} className={`pv-chip ${ag === c ? "ativa" : ""}`} href={`${rota}?ag=${c}${filtro ? `&para=${encodeURIComponent(filtro)}` : ""}`} aria-current={ag === c ? "page" : undefined}>
+          {CRITERIOS[c]}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** A lista agrupada, em linhas fechadinhas. */
+function CaixaAgrupada({ titulo, sub, grupos, eventos, eu, euNome, hoje, meusSetores, nomes }: {
+  titulo: string; sub?: string; grupos: { chave: string; rotulo: string; itens: Providencia[] }[];
+  eventos: Evento[]; eu: { magistrado: boolean; chefia: boolean; visitante: boolean }; euNome: string; hoje: string; meusSetores: string[]; nomes: string[];
+}) {
+  const nomeEv = new Map(eventos.map((e) => [e.id, e.nome]));
+  const leitor = eu.visitante;
+  return (
+    <section className="pv-caixa" aria-label={titulo}>
+      <div className="pv-caixa-topo">{titulo}{sub && <span className="sub-azul">{sub}</span>}</div>
+      {grupos.length === 0 && <div style={{ padding: "12px 16px" }}><Vazio tom="ok">Nada por aqui. Bom sinal.</Vazio></div>}
+      {grupos.map((g) => {
+        const ev = eventos.find((e) => e.id === g.chave);
+        const feitas = ev ? g.itens.filter((p) => !aberta(p) || p.situacao === "cumprida").length : 0;
+        return (
+          <div key={g.chave || "unico"} id={ev ? `ev-${ev.id}` : undefined}>
+            {g.rotulo && (
+              <div className="pv-grupo-rotulo pv-ev-topo">
+                {ev ? <>⚖ {ev.nome}{ev.data ? <span className="tn"> · {ev.data.split("-").reverse().join("/")}</span> : null}</> : g.rotulo}
+                {ev && g.itens.length > 0 && (
+                  <>
+                    <span className="tn">{feitas} de {g.itens.length}</span>
+                    <span className="pv-barra" aria-hidden><span style={{ width: `${Math.round((feitas / g.itens.length) * 100)}%` }} /></span>
+                  </>
+                )}
+                {ev && !leitor && <EquipeEvento id={ev.id} criadoPor={ev.criadoPor} equipe={ev.equipe} pedidos={ev.pedidos} gerencia={eu.magistrado || eu.chefia || ev.criadoPor === euNome} nomes={nomes} />}
+              </div>
+            )}
+            {g.itens.map((p) => (
+              <LinhaProv
+                key={p.id}
+                p={p}
+                hoje={hoje}
+                eventoNome={nomeEv.get(p.eventoId) || ""}
+                mostrarEvento={!ev}
+                euNome={euNome}
+                magistrado={eu.magistrado}
+                podeMover={!leitor && (eu.magistrado || p.para === euNome || p.responsavel === euNome || p.por === euNome)}
+                podeAssumir={!leitor && comServidor(p) && Boolean(p.setorDestino) && !p.responsavel && meusSetores.includes(p.setorDestino)}
+                equipe={nomes}
+              />
+            ))}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+export default async function Providencias({ searchParams }: { searchParams: Promise<{ para?: string; ag?: string }> }) {
   const u = await requireUser();
-  const [eu, lista, equipe, setores, juizes, meusSetores, sp] = await Promise.all([
+  const [eu, lista, equipe, setores, juizes, meusSetores, eventos, comandos, sp] = await Promise.all([
     perfil(u),
     seguro(getProvidencias()),
     nomesEquipe(),
     setoresProvidencia(),
     nomesJuizes(),
     setoresDe(u.email),
+    seguro(getEventos()).then((e) => e || []),
+    getComandos(),
     searchParams,
   ]);
   const hoje = ymd();
   const erro = !lista && <Vazio tom="erro">Não foi possível ler as providências agora. Tente de novo em alguns minutos.</Vazio>;
   const destinos = new Set([...(equipe || []).map((n) => n), ...juizes, ...setores.map((s) => `Setor: ${s}`)]);
   const filtro = sp.para && destinos.has(sp.para) ? sp.para : "";
+  const ag: Criterio = sp.ag && sp.ag in CRITERIOS ? (sp.ag as Criterio) : "ordem";
+  const todas = lista || [];
+  const veTudo = eu.magistrado || eu.visitante;
 
-  if (eu.magistrado) {
-    const todas = lista || [];
-    const abertas = todas.filter(aberta);
-    const semResp = abertas.filter((p) => p.setorDestino && !p.responsavel && p.situacao !== "cumprida").length;
-    const urgentes = abertas.filter((p) => p.urgente).length;
-    const conferir = abertas.filter((p) => p.situacao === "cumprida").length;
-    return (
-      <main className="pagina">
-        <div className="mesa-topo">
-          <div>
-            <h1 className="titulo-sm">Providências</h1>
-            <p className="sub">
-              O canal de providências da comarca: qualquer servidor pede, a um colaborador ou a um setor inteiro; quem assume
-              fica responsável, cada pedido vira uma conversa e você vê tudo por aqui.
-            </p>
-          </div>
-          <ul className="mesa-chips">
-            <li><b>{abertas.length}</b>em aberto</li>
-            <li className={semResp ? "terra" : ""}><b>{semResp}</b>sem responsável</li>
-            <li className={urgentes ? "terra" : ""}><b>{urgentes}</b>urgente{urgentes === 1 ? "" : "s"}</li>
-            <li className={conferir ? "verde" : ""}><b>{conferir}</b>para conferir</li>
-          </ul>
-        </div>
-        {erro}
-        <div className="mesa-main">
-          <ProvidenciasPedidas eu={eu} lista={todas} equipe={equipe} setores={setores} juizes={juizes} hoje={hoje} filtro={filtro} rota="/providencias" />
-          <UltimasInteracoes lista={todas} />
-        </div>
-      </main>
-    );
-  }
+  // Quem está na equipe de um evento vê TODAS as providências dele (lógica de projeto).
+  const meusEventos = new Set(eventos.filter((e) => participaDoEvento(e, eu.nome)).map((e) => e.id));
+  const visiveis = veTudo
+    ? todas
+    : todas.filter((p) =>
+        p.por === eu.nome || p.para === eu.nome || p.responsavel === eu.nome ||
+        (p.setorDestino && meusSetores.includes(p.setorDestino)) ||
+        (p.eventoId && meusEventos.has(p.eventoId)));
 
-  const l = lista || [];
-  const filaSetorN = l.filter((p) => p.setorDestino && meusSetores.includes(p.setorDestino) && !p.responsavel && comServidor(p)).length;
-  const paraMim = l.filter((p) => (p.para === eu.nome || p.responsavel === eu.nome) && comServidor(p)).length;
-  const minhasPedidas = l.filter((p) => p.por === eu.nome && aberta(p)).length;
+  const abertas = visiveis.filter(aberta);
+  const encerradas = visiveis.filter((p) => !aberta(p));
+  const grupos = agruparProv(abertas, ag, eventos);
+  const eventosForm = eventos.filter((e) => eventoAtivo(e, hoje)).map((e) => ({ id: e.id, nome: e.nome }));
+  const chips = veTudo
+    ? [
+        { n: abertas.length, t: "em aberto" },
+        { n: abertas.filter((p) => p.setorDestino && !p.responsavel && p.situacao !== "cumprida").length, t: "sem responsável", tom: "terra" },
+        { n: abertas.filter((p) => p.urgente).length, t: abertas.filter((p) => p.urgente).length === 1 ? "urgente" : "urgentes", tom: "terra" },
+        { n: abertas.filter((p) => p.situacao === "cumprida").length, t: "para conferir", tom: "verde" },
+      ]
+    : [
+        { n: visiveis.filter((p) => p.setorDestino && meusSetores.includes(p.setorDestino) && !p.responsavel && comServidor(p)).length, t: "na fila do setor", tom: "terra" },
+        { n: visiveis.filter((p) => (p.para === eu.nome || p.responsavel === eu.nome) && comServidor(p)).length, t: "para mim" },
+        { n: visiveis.filter((p) => p.por === eu.nome && aberta(p)).length, t: "pedidas por mim", tom: "verde" },
+      ];
+
   return (
     <main className="pagina">
       <div className="mesa-topo">
         <div>
           <h1 className="titulo-sm">Providências</h1>
           <p className="sub">
-            O canal de providências da comarca. Peça a um colaborador ou a um setor inteiro; acompanhe o que pediram a você e
-            a fila do seu setor. Toda movimentação fica no histórico e é vista por quem pediu e pelo juiz.
+            {veTudo
+              ? "O canal de providências da comarca: cada pedido numa linha, com o comando, o processo, o evento e de quem para quem — e você vê tudo por aqui."
+              : "O canal de providências da comarca. Peça com um comando do catálogo, pendure no evento quando houver, e acompanhe tudo em linhas que abrem num clique."}
           </p>
         </div>
         <ul className="mesa-chips">
-          <li className={filaSetorN ? "terra" : ""}><b>{filaSetorN}</b>na fila do setor</li>
-          <li><b>{paraMim}</b>para mim</li>
-          <li className="verde"><b>{minhasPedidas}</b>pedida{minhasPedidas === 1 ? "" : "s"} por mim</li>
+          {chips.map((c) => <li key={c.t} className={c.n && c.tom ? c.tom : ""}><b>{c.n}</b>{c.t}</li>)}
         </ul>
       </div>
       {erro}
-      <div className="mesa-main">
-        <FilaDoSetor eu={eu} lista={l} hoje={hoje} setores={meusSetores} />
-        <ProvidenciasRecebidas eu={eu} lista={l} hoje={hoje} titulo="Para mim" />
-        <section aria-labelledby="pm-tit">
-          <h2 id="pm-tit" className="sec">Pedidas por mim</h2>
-        </section>
-        <ProvidenciasPedidas eu={eu} lista={l} equipe={equipe} setores={setores} juizes={juizes} hoje={hoje} filtro={filtro} rota="/providencias" />
+      <FaixaEventos eventos={eventos} euNome={eu.nome} veTudo={veTudo} hoje={hoje} rota="/providencias" />
+      <div className="mesa-main" style={{ marginTop: 14 }}>
+        {!eu.visitante && (
+          <details className="comp-novo">
+            <summary className="btn btn-principal">Nova providência</summary>
+            <FormProvidencia equipe={equipe || []} setores={setores} juizes={juizes} comandos={comandos} eventos={eventosForm} />
+          </details>
+        )}
+        <Chips rota="/providencias" ag={ag} filtro={filtro} />
+        <CaixaAgrupada
+          titulo={`Em aberto — ${abertas.length}`}
+          sub={veTudo ? "tudo da unidade" : "o que você vê: as suas, a fila do seu setor e os eventos de que participa"}
+          grupos={grupos}
+          eventos={eventos}
+          eu={eu}
+          euNome={eu.nome}
+          hoje={hoje}
+          meusSetores={meusSetores}
+          nomes={equipe || []}
+        />
+        {encerradas.length > 0 && (
+          <details className="mesa-encerradas">
+            <summary>Finalizadas e canceladas ({Math.min(encerradas.length, 30)})</summary>
+            <section className="pv-caixa">
+              {agruparProv(encerradas.slice(0, 30), "ordem", eventos).flatMap((g) => g.itens).map((p) => (
+                <LinhaProv key={p.id} p={p} hoje={hoje} eventoNome={new Map(eventos.map((e) => [e.id, e.nome])).get(p.eventoId) || ""} euNome={eu.nome} magistrado={eu.magistrado} podeMover={false} />
+              ))}
+            </section>
+          </details>
+        )}
+        {veTudo && <UltimasInteracoes lista={visiveis} />}
       </div>
     </main>
   );
