@@ -1,4 +1,5 @@
 "use client";
+import { apresentarTexto } from "@/lib/texto";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { interagirProvidencia, mudarProvidencia, pedirProvidencia, type EstadoProv } from "@/app/(portal)/providencias/acao";
 
@@ -243,7 +244,7 @@ export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = 
         {p.origem && <span className="muted prov-prazo">{p.origem}</span>}
       </div>
       {mostrarPara && <div className="prov-para">Para <b>{p.para || `o setor ${p.setorDestino}`}</b>{semResponsavel && comServidor ? <span className="muted"> · ninguém assumiu ainda</span> : null}</div>}
-      <div className="prov-desc">{p.descricao}</div>
+      <div className="prov-desc">{apresentarTexto(p.descricao)}</div>
       {p.processo && <div className="item-m"><span className="proc-inline">{p.processo}</span></div>}
       {!conversa && ultimoAjuste?.nota && <p className="comp-prov prov-ajuste"><b>Ajuste pedido pelo juiz:</b> {ultimoAjuste.nota}</p>}
       {!conversa && p.situacao === "cumprida" && p.resposta && <p className="comp-prov"><b>O que foi feito:</b> {p.resposta}</p>}
