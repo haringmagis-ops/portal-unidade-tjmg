@@ -168,7 +168,7 @@ function DeOndeVem({ texto }: { texto: string }) {
 }
 
 /** Faixa dos grandes eventos (Providências 3.0): botão como os atalhos, para quem está dentro. */
-function FaixaEventos({ eventos, provs, euNome, veTudo, chefia = false, leitor = false, hoje }: { eventos: Evento[]; provs: Providencia[]; euNome: string; veTudo: boolean; chefia?: boolean; leitor?: boolean; hoje: string }) {
+function FaixaEventos({ eventos, provs, euNome, veTudo, chefia = false, leitor = false, hoje, evAtivo = "" }: { eventos: Evento[]; provs: Providencia[]; euNome: string; veTudo: boolean; chefia?: boolean; leitor?: boolean; hoje: string; evAtivo?: string }) {
   const grandes = eventos.filter((e) => e.grande && eventoAtivo(e, hoje));
   if (!grandes.length) return null;
   return (
@@ -178,15 +178,36 @@ function FaixaEventos({ eventos, provs, euNome, veTudo, chefia = false, leitor =
         const dentro = veTudo || chefia || participaDoEvento(e, euNome);
         const doEv = provs.filter((p) => p.eventoId === e.id);
         const feitas = doEv.filter((p) => !comServidor(p)).length;
+        const ativo = evAtivo === e.id;
         return dentro ? (
-          <Link key={e.id} className="pv-evento-btn" href={`/providencias?ag=evento#ev-${e.id}`}>
-            ⚖ {e.nome}{doEv.length ? ` · ${feitas}/${doEv.length}` : ""}{!veTudo && participaDoEvento(e, euNome) ? <span className="tn"> · você está na equipe</span> : null}
+          <Link key={e.id} className={`pv-evento-btn${ativo ? " ativo" : ""}`} href={ativo ? "/mesa" : `/mesa?ev=${e.id}`} title={ativo ? "Apertar de novo desfaz a seleção" : `Abrir a caixa do evento ${e.nome} aqui na mesa`}>
+            ⚖ {e.nome}{doEv.length ? ` · ${feitas}/${doEv.length}` : ""}{ativo ? <span className="tn"> ✕</span> : !veTudo && participaDoEvento(e, euNome) ? <span className="tn"> · você está na equipe</span> : null}
           </Link>
         ) : leitor ? null : (
           <PedirAcompanhar key={e.id} id={e.id} nome={`⚖ ${e.nome}`} />
         );
       })}
     </div>
+  );
+}
+
+/** Caixa do evento na mesa: abre quando o botão do grande evento está apertado; o mesmo botão fecha. */
+function CaixaEvento({ e, provs, hoje, euNome, magistrado, podeMover, meusSetores }: { e: Evento; provs: Providencia[]; hoje: string; euNome: string; magistrado: boolean; podeMover: boolean; meusSetores: string[] }) {
+  const doEv = ordenarProv(provs.filter((p) => p.eventoId === e.id));
+  const feitas = doEv.filter((p) => !comServidor(p)).length;
+  return (
+    <section className="pv-caixa" aria-label={`Evento ${e.nome}`} id={`ev-${e.id}`}>
+      <div className="pv-caixa-topo pv-ev-topo">
+        ⚖ {e.nome} — tudo do evento
+        <span className="tn sub-azul">{doEv.length ? `${feitas} de ${doEv.length}` : "sem providências ainda"}</span>
+        {doEv.length > 0 && <span className="pv-barra" aria-hidden><span style={{ width: `${Math.round((feitas / Math.max(doEv.length, 1)) * 100)}%` }} /></span>}
+        <span className="sub-azul">equipe: {e.equipe.map((n) => n.split(" ")[0]).join(", ") || e.criadoPor.split(" ")[0]}</span>
+      </div>
+      {doEv.length === 0 && <Vazio>Nenhuma providência pendurada neste evento ainda — o formulário de Providências tem o campo Evento.</Vazio>}
+      {doEv.map((p) => (
+        <LinhaProv key={p.id} p={p} hoje={hoje} mostrarEvento={false} euNome={euNome} magistrado={magistrado} podeMover={podeMover && (magistrado || p.para === euNome || p.responsavel === euNome || p.por === euNome)} podeAssumir={!magistrado && podeMover && comServidor(p) && Boolean(p.setorDestino) && !p.responsavel && meusSetores.includes(p.setorDestino)} />
+      ))}
+    </section>
   );
 }
 
@@ -303,7 +324,7 @@ function CanalConsolidado({ provs, eventos, hoje, euNome, meusSetores = [], leit
   );
 }
 
-export default async function MinhaMesa({ searchParams }: { searchParams: Promise<{ ag?: string }> }) {
+export default async function MinhaMesa({ searchParams }: { searchParams: Promise<{ ag?: string; ev?: string }> }) {
   const u = await requireUser();
   const eu = await perfil(u);
   const hoje = ymd();
@@ -318,6 +339,8 @@ export default async function MinhaMesa({ searchParams }: { searchParams: Promis
   ]);
   const eventos = eventosT || [];
   const ag: Criterio = sp.ag && sp.ag in CRITERIOS ? (sp.ag as Criterio) : "evento";
+  // Botão do grande evento apertado: abre a caixa do evento na mesa; apertar de novo desfaz (pedido de 11/12).
+  const evSel = sp.ev ? eventos.find((e) => e.id === sp.ev) : undefined;
   const notas = notasT || [];
   const provs = provsT || [];
   const preparo = preparoT?.lista || [];
@@ -423,9 +446,10 @@ export default async function MinhaMesa({ searchParams }: { searchParams: Promis
           </ul>
         </div>
         {erro}
-        <FaixaEventos eventos={eventos} provs={provs} euNome={eu.nome} veTudo leitor={leitor} hoje={hoje} />
+        <FaixaEventos eventos={eventos} provs={provs} euNome={eu.nome} veTudo leitor={leitor} hoje={hoje} evAtivo={evSel?.id || ""} />
         <div className="mesa-grid">
           <div className="mesa-main">
+            {evSel && <CaixaEvento e={evSel} provs={provs} hoje={hoje} euNome={eu.nome} magistrado podeMover={!leitor} meusSetores={meusSetores} />}
             <section aria-labelledby="ms-agora">
               <h2 id="ms-agora" className="sec">Agora — na ordem</h2>
               {agora.length === 0 && <Vazio tom="ok">Nada esperando a sua decisão. Bom sinal.</Vazio>}
@@ -513,33 +537,18 @@ export default async function MinhaMesa({ searchParams }: { searchParams: Promis
         </ul>
       </div>
       {erro}
-      <FaixaEventos eventos={eventos} provs={provs} euNome={eu.nome} veTudo={false} chefia={eu.chefia || chefeContadoria} hoje={hoje} />
+      <FaixaEventos eventos={eventos} provs={provs} euNome={eu.nome} veTudo={false} chefia={eu.chefia || chefeContadoria} hoje={hoje} evAtivo={evSel?.id || ""} />
       <div className="mesa-grid">
         <div className="mesa-main">
           {confChefia}
+          {evSel && (participaDoEvento(evSel, eu.nome) || eu.chefia || chefeContadoria) && (
+            <CaixaEvento e={evSel} provs={provs} hoje={hoje} euNome={eu.nome} magistrado={false} podeMover meusSetores={meusSetores} />
+          )}
           <section aria-labelledby="ms-agora">
             <h2 id="ms-agora" className="sec">Agora — na ordem</h2>
             {agora.length === 0 && <Vazio tom="ok">Nada pendente com você. Bom sinal.</Vazio>}
             {agora.map((i) => i.el)}
           </section>
-          {eventos.filter((e) => eventoAtivo(e, hoje) && (participaDoEvento(e, eu.nome) || eu.chefia || chefeContadoria)).map((e) => {
-            const doEv = ordenarProv(provs.filter((p) => p.eventoId === e.id));
-            if (!doEv.length) return null;
-            const feitas = doEv.filter((p) => !comServidor(p)).length;
-            return (
-              <section key={e.id} className="pv-caixa" aria-label={`Evento ${e.nome}`} id={`ev-${e.id}`}>
-                <div className="pv-caixa-topo pv-ev-topo">
-                  ⚖ {e.nome} — tudo do evento
-                  <span className="tn sub-azul">{feitas} de {doEv.length}</span>
-                  <span className="pv-barra" aria-hidden><span style={{ width: `${Math.round((feitas / Math.max(doEv.length, 1)) * 100)}%` }} /></span>
-                  <span className="sub-azul">equipe: {e.equipe.map((n) => n.split(" ")[0]).join(", ") || e.criadoPor.split(" ")[0]}</span>
-                </div>
-                {doEv.map((p) => (
-                  <LinhaProv key={p.id} p={p} hoje={hoje} mostrarEvento={false} euNome={eu.nome} podeMover={p.para === eu.nome || p.responsavel === eu.nome || p.por === eu.nome} podeAssumir={comServidor(p) && Boolean(p.setorDestino) && !p.responsavel && meusSetores.includes(p.setorDestino)} />
-                ))}
-              </section>
-            );
-          })}
           <FilaDoSetor eu={eu} lista={provs} hoje={hoje} setores={meusSetores} />
           {eu.chefia && <QuadroCarga titulo="Secretaria" prefixo="Secretaria" provs={provs} fichas={fichas} hoje={hoje} />}
           {chefeContadoria && <QuadroCarga titulo="Contadoria" prefixo="Contadoria" provs={provs} fichas={fichas} hoje={hoje} />}
