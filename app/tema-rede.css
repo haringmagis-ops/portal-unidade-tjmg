@@ -109,6 +109,11 @@ a { color: var(--petrol); }
 .c-pauta tr.c-grupo td { background: #FBF7F1; color: var(--slate); }
 .c-pauta tr.proxima td { background: #FBF4EC; }
 .c-pauta tr.proxima td:first-child { box-shadow: inset 3px 0 0 var(--petrol); }
+@media (max-width: 760px) {
+  /* no celular o compromisso vira um bloco: uma barra só na borda e fundo inteiro, sem retalhos por célula */
+  .c-pauta tr.proxima { background: #FBF4EC; box-shadow: inset 3px 0 0 var(--petrol); }
+  .c-pauta tr.proxima td, .c-pauta tr.proxima td:first-child { background: none; box-shadow: none; }
+}
 
 /* ---------------- etiquetas ---------------- */
 .etq-c.verde { background: var(--rede-verde-tint); color: var(--rede-verde); }
