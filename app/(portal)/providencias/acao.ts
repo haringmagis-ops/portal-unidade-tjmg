@@ -27,6 +27,7 @@ function lerCampos(f: FormData) {
     processo: t(f, "processo", 40),
     origem: t(f, "origem", 40),
     comando: t(f, "comando", 80),
+    sistema: t(f, "sistema", 20),
     descricao: t(f, "descricao", 2000),
     prazo: t(f, "prazo", 10),
     urgente: t(f, "urgente") === "1",
@@ -42,6 +43,7 @@ async function validar(d: ReturnType<typeof lerCampos>) {
   if (d.origem && !(ORIGENS as readonly string[]).includes(d.origem)) return "Origem inválida.";
   if (d.prazo && !/^\d{4}-\d{2}-\d{2}$/.test(d.prazo)) return "Prazo inválido.";
   if (d.comando && !(await getComandos()).includes(d.comando)) return "Comando fora do catálogo. Recarregue a página.";
+  if (d.sistema && !["eproc", "PJe", "SEEU", "SEI", "BNMP", "Depox"].includes(d.sistema)) return "Justiça/sistema inválido.";
   return "";
 }
 
