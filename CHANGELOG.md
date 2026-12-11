@@ -2,6 +2,13 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-11 — versão 2.4
+
+- **Despacho do advogado na agenda do gabinete:** quando o advogado agenda (ou um servidor agenda para ele), o despacho ganha um **espelho na agenda Google do gabinete** (a da aba Unidade); cancelou, o espelho some. A cópia da pauta ignora o espelho (tag `espelhoDespacho`), então nada aparece duplicado no portal.
+- **"Seus pedidos de prioridade" na área da advocacia:** o advogado logado vê a situação de cada pedido seu — **na fila · em apreciação · concluído** — sem dados internos da unidade (setor e responsável não aparecem).
+- **"Em qual justiça está" na providência:** campo opcional (eproc · PJe · SEEU · SEI · BNMP · Depox) no formulário, pastilha azul na linha e novo agrupamento **"Justiça"** na página de Providências.
+- **O que a unidade precisa fazer:** colar `apps-script/Despachos.gs` e `apps-script/Codigo.gs` no editor, publicar **nova versão** do app da Web e rodar **uma vez** a função `migrarSistemaProvidencias` (cria o cabeçalho "Sistema" na coluna R da aba Providências; se uma rodada anterior o deixou em outra coluna, ela corrige). Apps Script: **sim**.
+
 ## 2026-12-11 — versão 2.3
 
 - **Consertos do celular:** a pauta do Início no modo estreito ainda esperava a coluna "Processo" (removida na 2.1) e desarrumava o bloco — agora cada compromisso é um bloco limpo, com uma barra só no próximo; e a coluna lateral da Minha mesa (Pauta de hoje, Despachos com advogados) não sai mais do limite da tela.
