@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/user";
-import { perfil } from "@/lib/papel";
+import { ehVisitante, perfil } from "@/lib/papel";
 import { demoMode } from "@/lib/config";
 import { agendarDespachoInterno, diasSemPresencial } from "@/lib/despachos";
 
@@ -19,6 +19,7 @@ const txt = (f: FormData, k: string, max = 300) => String(f.get(k) || "").trim()
 /** Um servidor agenda o despacho em nome do advogado; a confirmação por e-mail vai para o advogado. */
 export async function agendarParaAdvogado(_: EstadoAgendar, f: FormData): Promise<EstadoAgendar> {
   const u = await requireUser();
+  if (await ehVisitante(u)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(u);
   const p = {
     inicio: txt(f, "inicio", 40),
