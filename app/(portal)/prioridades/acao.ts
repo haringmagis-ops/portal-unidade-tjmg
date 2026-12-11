@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/user";
 import { nomeCadastrado } from "@/lib/acessos";
 import { registrarMovimento, SETORES, SITUACOES, type Situacao } from "@/lib/tarefas";
+import { ehVisitante } from "@/lib/papel";
 
 export type EstadoTarefa = { ok?: boolean; erro?: string; vez?: number };
 
@@ -10,6 +11,7 @@ const t = (f: FormData, k: string, max = 200) => String(f.get(k) || "").trim().s
 
 export async function moverTarefa(antes: EstadoTarefa, f: FormData): Promise<EstadoTarefa> {
   const u = await requireUser();
+  if (await ehVisitante(u)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = (await nomeCadastrado(u.email)) || u.name;
   const chave = t(f, "chave", 300);
   if (!chave) return { erro: "Processo não identificado." };
