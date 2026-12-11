@@ -118,6 +118,8 @@
 
 /* Caixa que junta as linhas (faixa azul + lista). */
 .pv-caixa { background: #fff; border: 1px solid var(--line); border-radius: var(--gov-raio); border-top: 3px solid var(--ink); overflow: hidden; min-width: 0; max-width: 100%; }
+/* As seções da mesa zeram raio e fundo (regra geral do tema); a caixa de linhas mantém o cartão com a curva nas pontas. */
+.mesa-main section.pv-caixa, .mesa-lado section.pv-caixa, .pagina section.pv-caixa { background: #fff; border-radius: var(--gov-raio); padding: 0; }
 .pv-linha > summary { min-width: 0; }
 .pv-caixa > *, .pv-caixa > div > * { min-width: 0; max-width: 100%; }
 .pv-linha { min-width: 0; }
@@ -136,6 +138,8 @@
 .pv-evento-btn { background: #163E70; color: #fff; border-radius: 999px; padding: 5px 15px; font-weight: 700; text-decoration: none; font-size: 12.5px; }
 .pv-evento-btn:hover { background: #102c50; }
 .pv-evento-btn .tn { font-weight: 500; opacity: 0.85; }
+.pv-evento-btn.ativo { background: #fff; color: #163E70; box-shadow: inset 0 0 0 2px #163E70; }
+.pv-evento-btn.ativo:hover { background: #F2F6FB; }
 .pv-evento-btn.pedir { background: #fff; border: 1.5px dashed #163E70; color: #163E70; font-weight: 600; }
 .pv-evento-btn.pedir:hover { border-style: solid; }
 
