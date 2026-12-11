@@ -168,6 +168,17 @@ function agendar_(p) {
     ev.setTag('email', email);
     ev.setTag('processo', String(p.processo || ''));
 
+    // Também na agenda do gabinete (pedido do juiz, 11/12/2026). O espelho leva a tag
+    // espelhoDespacho, que o copiarPauta usa para não listar o mesmo despacho duas vezes.
+    try {
+      const gab = CalendarApp.getCalendarById(agendaGabinete_());
+      if (gab) {
+        const ev2 = gab.createEvent(titulo, ini, fim, { description: desc, location: presencial ? LOCAL_FORUM : DESP.LINK });
+        ev2.setTag('espelhoDespacho', '1');
+        ev2.setTag('email', email);
+      }
+    } catch (err) { console.log('Espelho na agenda do gabinete não criado: ' + err); }
+
     // confirmação ao advogado por e-mail (falha no envio não desfaz o agendamento)
     try {
       const dia = Utilities.formatDate(ini, DESP.TZ, "EEEE, dd/MM/yyyy").replace(/^Monday/, 'segunda-feira').replace(/^Tuesday/, 'terça-feira').replace(/^Wednesday/, 'quarta-feira').replace(/^Thursday/, 'quinta-feira').replace(/^Friday/, 'sexta-feira');
@@ -507,7 +518,7 @@ function assinado_(p) {
  * Aba "Providências" (situação atual) + "Providências – histórico" (cada movimento).
  * Instalações antigas: rodar migrarProvidencias2026() UMA vez.
  * ===================================================================== */
-const PROV_COLS = ['ID', 'Criada em', 'Pedida por', 'Para', 'Processo', 'Origem', 'Providência', 'Prazo', 'Urgente', 'Situação', 'Última observação', 'Alterado por', 'Alterado em', 'Setor destino', 'Responsável', 'Comando', 'Evento'];
+const PROV_COLS = ['ID', 'Criada em', 'Pedida por', 'Para', 'Processo', 'Origem', 'Providência', 'Prazo', 'Urgente', 'Situação', 'Última observação', 'Alterado por', 'Alterado em', 'Setor destino', 'Responsável', 'Comando', 'Evento', 'Sistema'];
 const EVENTOS_COLS = ['ID', 'Nome', 'Processo', 'Data', 'Criado por', 'Criada em', 'Grande', 'Equipe', 'Pedidos', 'Situação'];
 const COMANDOS_COLS = ['Comando', 'Situação', 'Incluído por', 'Em'];
 const PROV_HIST_COLS = ['ID', 'Quando', 'Quem', 'Situação', 'Observação'];
@@ -593,7 +604,7 @@ function providencia_(p) {
     if (p.op === 'criar') {
       if ((!p.para && !p.setor) || !p.descricao) return { erro: 'Dados incompletos.' };
       const id = Utilities.getUuid().slice(0, 8);
-      aba.appendRow([id, agora, p.por || '', p.setor ? '' : p.para, p.processo || '', p.origem || '', p.descricao, p.prazo || '', p.urgente ? 'SIM' : 'NÃO', 'pendente', '', '', '', p.setor || '', '', p.comando || '', p.evento || '']);
+      aba.appendRow([id, agora, p.por || '', p.setor ? '' : p.para, p.processo || '', p.origem || '', p.descricao, p.prazo || '', p.urgente ? 'SIM' : 'NÃO', 'pendente', '', '', '', p.setor || '', '', p.comando || '', p.evento || '', p.sistema || '']);
       if (p.evento) { equipeEventoInclui_(p.evento, p.por || ''); if (p.para) equipeEventoInclui_(p.evento, p.para); }
       hist.appendRow([id, agora, p.por || '', 'pendente', p.setor ? 'Pedido criado para o setor ' + p.setor : 'Pedido criado']);
       const assunto = (p.urgente ? 'URGENTE – ' : '') + (p.comando ? p.comando + ' – pedido por ' : 'Providência pedida por ') + (p.por || 'o juiz') + (p.processo ? ' – ' + p.processo : '');
@@ -725,7 +736,16 @@ function cancelarDespacho_(p) {
     if (email && dono !== email) return { erro: 'Este despacho não é seu.' };
     const quando = Utilities.formatDate(ev.getStartTime(), DESP.TZ, "dd/MM/yyyy 'às' HH:mm");
     const titulo = ev.getTitle();
+    const iniEv = ev.getStartTime();
+    const fimEv = ev.getEndTime();
     ev.deleteEvent();
+    // remove também o espelho na agenda do gabinete, se existir
+    try {
+      const gab = CalendarApp.getCalendarById(agendaGabinete_());
+      if (gab) gab.getEvents(iniEv, fimEv).forEach(function (e2) {
+        if (e2.getTag('espelhoDespacho') === '1' && (e2.getTag('email') || '') === dono) e2.deleteEvent();
+      });
+    } catch (err) { console.log('Espelho no gabinete não removido: ' + err); }
     const ss = planilhaMural_();
     let aba = ss.getSheetByName('Despachos cancelados');
     if (!aba) {
@@ -1785,4 +1805,18 @@ function migrarProvidencias3() {
   }
   Logger.log(log.join('\n') || 'Nada a mudar.');
   return log;
+}
+/** Migração (rodar UMA vez no editor): cria o cabeçalho "Sistema" (coluna R) na aba
+ *  Providências — em qual justiça o processo está (eproc, PJe, SEEU, SEI, BNMP…),
+ *  como no pedido de assinatura. Ancora o cabeçalho na coluna R (18) e, se uma rodada
+ *  anterior o tiver deixado em outra coluna, move para a R. */
+function migrarSistemaProvidencias() {
+  const prov = planilhaMural_().getSheetByName('Providências');
+  if (!prov) { Logger.log('Aba Providências não encontrada.'); return; }
+  const head = prov.getRange(1, 1, 1, Math.max(prov.getLastColumn(), 18)).getDisplayValues()[0];
+  const onde = head.indexOf('Sistema');
+  if (onde === 17) { Logger.log('Coluna Sistema já está na coluna R.'); return; }
+  if (onde >= 0) prov.getRange(1, onde + 1).clearContent();
+  prov.getRange(1, 18).setValue('Sistema').setFontWeight('bold');
+  Logger.log('Providências: cabeçalho Sistema fixado na coluna R (18).');
 }
