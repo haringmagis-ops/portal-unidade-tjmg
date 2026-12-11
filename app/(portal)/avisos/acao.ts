@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/user";
-import { perfil } from "@/lib/papel";
+import { ehVisitante, perfil } from "@/lib/papel";
 import { CATEGORIAS, getAvisos, gravarAviso, type OpAviso } from "@/lib/avisos";
 
 export type EstadoAviso = { ok?: boolean; erro?: string; vez?: number; publicado?: boolean };
@@ -15,6 +15,7 @@ function revalidar() {
 /** Novo aviso (de qualquer pessoa) ou edição (do juiz ou do autor, enquanto aguarda). */
 export async function salvarAviso(antes: EstadoAviso, f: FormData): Promise<EstadoAviso> {
   const u = await requireUser();
+  if (await ehVisitante(u)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(u);
   const id = t(f, "id", 40);
   const d = {
