@@ -31,7 +31,7 @@ export default async function Usuarios() {
 
       <section aria-labelledby="novo-usr" className="tom-verde">
         <h2 id="novo-usr" className="sec">Novo usuário</h2>
-        <p className="sub">O cargo define o que a pessoa vê: <b>Juiz</b> abre a área do Magistrado; <b>Chefe de Secretaria</b> abre a área da Chefia. Os demais entram como equipe.</p>
+        <p className="sub">O cargo define o que a pessoa vê: <b>Juiz</b> abre a área do Magistrado; <b>Juiz visitante</b> lê tudo do dia a dia, sem alterar nada; <b>Chefe de Secretaria</b> abre a área da Chefia. Os demais entram como equipe.</p>
         <NovoUsuario />
       </section>
 
