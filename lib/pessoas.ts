@@ -40,7 +40,7 @@ export type Ficha = {
   obs: string;
 };
 
-export const PERFIS = ["Juiz", "Assessor", "Chefe de Secretaria", "Chefe de Contadoria", "Servidor", "Estagiário", "Colaborador", "Outros"];
+export const PERFIS = ["Juiz", "Juiz visitante", "Assessor", "Chefe de Secretaria", "Chefe de Contadoria", "Servidor", "Estagiário", "Colaborador", "Outros"];
 export const SETORES = ["Juiz", "Gabinete", "Secretaria", "Contadoria", "CEJUSC", "Apoio", "Outros juízes", "Outros"];
 
 const sim = (v = "") => /^(s|sim|x|1|true)$/i.test(v.trim());
