@@ -41,6 +41,7 @@ export type Providencia = {
   responsavel: string; // quem assumiu a providência do setor
   comando: string; // do catálogo (aba Comandos); "" nas antigas e no "Outro"
   eventoId: string; // id do evento (aba Eventos) a que a providência pertence, ou ""
+  sistema: string; // em qual justiça/sistema o processo está (eproc, PJe, SEEU…), como no pedido de assinatura
   historico: Movimento[];
 };
 
@@ -54,12 +55,12 @@ function exemplo() {
   if (!semeado) {
     semeado = true;
     const h = ymd();
-    const base = { por: "Juiz(a) da unidade", resposta: "", alteradoPor: "", alteradoEm: "", setorDestino: "", responsavel: "", comando: "", eventoId: "", historico: [] as Movimento[] };
+    const base = { por: "Juiz(a) da unidade", resposta: "", alteradoPor: "", alteradoEm: "", setorDestino: "", responsavel: "", comando: "", eventoId: "", sistema: "", historico: [] as Movimento[] };
     memoria.push(
       { ...base, id: "p1", em: "05/12/2026 14:20", para: "Chefe de Secretaria (exemplo)", processo: "5000123-45.2026.8.13.0000", origem: "Despacho com advogado", comando: "Certificar", descricao: "Certificar se houve resposta do ofício ao INSS e, se não houve, reiterar com prazo de 10 dias.", prazo: addDays(h, 2), urgente: true, situacao: "pendente" },
-      { ...base, id: "p9", em: "08/12/2026 08:30", por: "Chefe de Secretaria (exemplo)", para: "", setorDestino: "Secretaria/Criminal", processo: "0001234-56.2026.8.13.0000", origem: "Audiência", comando: "Requisitar réu preso", eventoId: "ev1", descricao: "Requisitar ao presídio a apresentação do réu para o júri, às 8h, com escolta reforçada.", prazo: addDays(h, 1), urgente: true, situacao: "pendente",
+      { ...base, id: "p9", em: "08/12/2026 08:30", por: "Chefe de Secretaria (exemplo)", para: "", setorDestino: "Secretaria/Criminal", processo: "0001234-56.2026.8.13.0000", origem: "Audiência", comando: "Requisitar réu preso", eventoId: "ev1", sistema: "PJe", descricao: "Requisitar ao presídio a apresentação do réu para o júri, às 8h, com escolta reforçada.", prazo: addDays(h, 1), urgente: true, situacao: "pendente",
         historico: [{ em: "08/12/2026 08:30", por: "Chefe de Secretaria (exemplo)", situacao: "pendente", nota: "Pedido criado para o setor Secretaria/Criminal" }] },
-      { ...base, id: "p10", em: "08/12/2026 08:40", por: "Chefe de Secretaria (exemplo)", para: "Servidor B (exemplo)", processo: "0001234-56.2026.8.13.0000", origem: "Audiência", comando: "Intimar", eventoId: "ev1", descricao: "Intimar as 8 testemunhas arroladas (2 por precatória).", prazo: addDays(h, 0), urgente: false, situacao: "andamento", alteradoPor: "Servidor B (exemplo)", alteradoEm: "08/12/2026 10:02",
+      { ...base, id: "p10", em: "08/12/2026 08:40", por: "Chefe de Secretaria (exemplo)", para: "Servidor B (exemplo)", processo: "0001234-56.2026.8.13.0000", origem: "Audiência", comando: "Intimar", eventoId: "ev1", sistema: "PJe", descricao: "Intimar as 8 testemunhas arroladas (2 por precatória).", prazo: addDays(h, 0), urgente: false, situacao: "andamento", alteradoPor: "Servidor B (exemplo)", alteradoEm: "08/12/2026 10:02",
         historico: [{ em: "08/12/2026 08:40", por: "Chefe de Secretaria (exemplo)", situacao: "pendente", nota: "Pedido criado" }, { em: "08/12/2026 10:02", por: "Servidor B (exemplo)", situacao: "andamento", nota: "" }] },
       { ...base, id: "p11", em: "08/12/2026 09:05", por: "Servidor C (exemplo)", para: "", setorDestino: "Apoio", processo: "", origem: "Outro", comando: "Agendar / reservar", eventoId: "ev1", descricao: "Reservar o salão do júri, som e projetor para o dia inteiro.", prazo: addDays(h, 3), urgente: false, situacao: "aguardando", alteradoPor: "Servidor C (exemplo)", alteradoEm: "09/12/2026 08:10", responsavel: "Servidor C (exemplo)",
         historico: [{ em: "08/12/2026 09:05", por: "Servidor C (exemplo)", situacao: "pendente", nota: "Pedido criado para o setor Apoio" }, { em: "09/12/2026 08:10", por: "Servidor C (exemplo)", situacao: "aguardando", nota: "Aguardando a empresa do som confirmar." }] },
@@ -97,7 +98,7 @@ export async function getProvidencias(): Promise<Providencia[]> {
   let hist: string[][] = [];
   try {
     [rows, hist] = await Promise.all([
-      readSheet(config.sheetMuralId, "'Providências'!A2:Q3000", 0),
+      readSheet(config.sheetMuralId, "'Providências'!A2:R3000", 0),
       readSheet(config.sheetMuralId, "'Providências – histórico'!A2:E20000", 0).catch(() => []),
     ]);
   } catch {
@@ -130,6 +131,7 @@ export async function getProvidencias(): Promise<Providencia[]> {
       responsavel: (r[14] || "").trim(),
       comando: (r[15] || "").trim(),
       eventoId: (r[16] || "").trim(),
+      sistema: (r[17] || "").trim(),
       historico: porId.get(r[0].trim()) || [],
     }));
 }
@@ -161,7 +163,7 @@ export async function gravarProvidencia(
         id: Math.random().toString(36).slice(2, 10), em: agora, por: d.por, para: d.para || "", processo: d.processo || "",
         origem: d.origem || "", descricao: d.descricao || "", prazo: d.prazo || "", urgente: Boolean(d.urgente),
         situacao: "pendente", resposta: "", alteradoPor: "", alteradoEm: "", setorDestino: d.setor || "", responsavel: "",
-        comando: d.comando || "", eventoId: d.eventoId || "",
+        comando: d.comando || "", eventoId: d.eventoId || "", sistema: d.sistema || "",
         historico: [{ em: agora, por: d.por, situacao: "pendente", nota: d.setor ? `Pedido criado para o setor ${d.setor}` : "Pedido criado" }],
       });
       return { ok: true, avisado: 1 };
