@@ -2,6 +2,12 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-11 — versão 2.2
+
+- **Botões de ação no Início:** Aviso · Assinatura · Providência · Compromisso · Despacho · Foto da comarca — atalhos de criação logo abaixo da saudação; no celular, empilham e facilitam muito o uso.
+- **Apresentação do texto das providências** (`lib/texto.ts`): quem escreve EM CAIXA ALTA aparece com inicial maiúscula e ponto final, com siglas preservadas (INSS, BNMP, DEPOL, PJe…) — só na exibição; o texto gravado na planilha não muda. Limitação conhecida: nome próprio escrito em caixa alta fica em minúsculas.
+- **O que a unidade precisa fazer:** nada. Apps Script: **não**.
+
 ## 2026-12-11 — versão 2.1
 
 - **Botão do grande evento virou alternador:** aperte e a tela mostra só o que é do evento — na Minha mesa abre a **caixa do evento**; em Providências filtra tudo e mostra a **régua da equipe**; aperte de novo e desfaz (o botão fica claro, com ✕).
