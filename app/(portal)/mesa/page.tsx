@@ -18,6 +18,10 @@ import { aguardando, listarConferencia, rotuloAto, rotuloSistema, rotuloUrgencia
 import { Vazio } from "@/components/Vazio";
 import { FilaDoSetor } from "@/components/PainelProvidencias";
 import { ProvidenciaItem } from "@/components/Providencias";
+import { LinhaProv } from "@/components/LinhaProv";
+import { PedirAcompanhar } from "@/components/Eventos";
+import { eventoAtivo, getEventos, participaDoEvento, type Evento } from "@/lib/eventos";
+import { agruparProv, CRITERIOS, type Criterio } from "@/lib/agruparProv";
 import { ListaConferencia } from "@/components/Conferencia";
 import { BotaoAssinado } from "@/components/BotaoAssinado";
 
@@ -163,10 +167,83 @@ function DeOndeVem({ texto }: { texto: string }) {
   );
 }
 
-/** Canal — painel consolidado (10/12): cada pedido com as respostas vinculadas,
-    agrupado por quem está com ele — um painel consolidado dos painéis dos servidores.
-    Pendentes de finalização sempre; encerradas dos últimos 7 dias recolhidas no fim. */
-function CanalConsolidado({ provs, fichas, hoje, euNome, meusSetores = [], leitor = false }: { provs: Providencia[]; fichas: Ficha[]; hoje: string; euNome: string; meusSetores?: string[]; leitor?: boolean }) {
+/** Faixa dos grandes eventos (Providências 3.0): botão como os atalhos, para quem está dentro. */
+function FaixaEventos({ eventos, provs, euNome, veTudo, chefia = false, leitor = false, hoje }: { eventos: Evento[]; provs: Providencia[]; euNome: string; veTudo: boolean; chefia?: boolean; leitor?: boolean; hoje: string }) {
+  const grandes = eventos.filter((e) => e.grande && eventoAtivo(e, hoje));
+  if (!grandes.length) return null;
+  return (
+    <div className="pv-eventos" style={{ marginBottom: 14 }}>
+      <span style={{ color: "var(--slate)", fontWeight: 600 }}>Grandes eventos</span>
+      {grandes.map((e) => {
+        const dentro = veTudo || chefia || participaDoEvento(e, euNome);
+        const doEv = provs.filter((p) => p.eventoId === e.id);
+        const feitas = doEv.filter((p) => !comServidor(p)).length;
+        return dentro ? (
+          <Link key={e.id} className="pv-evento-btn" href={`/providencias?ag=evento#ev-${e.id}`}>
+            ⚖ {e.nome}{doEv.length ? ` · ${feitas}/${doEv.length}` : ""}{!veTudo && participaDoEvento(e, euNome) ? <span className="tn"> · você está na equipe</span> : null}
+          </Link>
+        ) : leitor ? null : (
+          <PedirAcompanhar key={e.id} id={e.id} nome={`⚖ ${e.nome}`} />
+        );
+      })}
+    </div>
+  );
+}
+
+/** Painel da unidade inteira (só o juiz — e o visitante, em leitura): quem está com o quê, por setor. */
+function CargaUnidade({ provs, fichas, hoje }: { provs: Providencia[]; fichas: Ficha[]; hoje: string }) {
+  const ordem = ["Gabinete", "Secretaria", "Secretaria Cível", "Secretaria Criminal", "Contadoria", "CEJUSC", "Apoio", "Administrativo"];
+  const setoresExistentes = [...new Set(fichas.map((f) => f.setor))].filter((s) => s && !/^ju[ií]z$/i.test(s));
+  const setores = [...ordem.filter((s) => setoresExistentes.includes(s)), ...setoresExistentes.filter((s) => !ordem.includes(s))];
+  const abertas = provs.filter(comServidor);
+  if (!setores.length) return null;
+  return (
+    <section aria-labelledby="ms-unidade">
+      <details className="pv-caixa">
+        <summary className="pv-caixa-topo" id="ms-unidade" style={{ cursor: "pointer" }}>
+          Unidade — quem está com o quê
+          <span className="sub-azul">· {abertas.length} em aberto · só você vê a unidade inteira</span>
+        </summary>
+        <div className="pv-unidade">
+          {setores.map((s) => {
+            const gente = fichas.filter((f) => f.setor === s);
+            const nomes = new Set(gente.map((f) => f.nome));
+            const fila = abertas.filter((p) => p.setorDestino === s && !p.responsavel);
+            const porPessoa = gente.map((f) => {
+              const delas = abertas.filter((p) => p.para === f.nome || p.responsavel === f.nome);
+              return { nome: f.nome, n: delas.length, urg: delas.some((p) => p.urgente || (p.prazo && p.prazo <= hoje)), top: delas[0] };
+            }).sort((a, b) => Number(b.urg) - Number(a.urg) || b.n - a.n);
+            const comCarga = porPessoa.filter((x) => x.n > 0);
+            const livres = porPessoa.filter((x) => x.n === 0).map((x) => x.nome.split(" ")[0]);
+            const total = comCarga.reduce((acc, x) => acc + x.n, 0) + fila.length;
+            void nomes;
+            return (
+              <div key={s}>
+                <h3><span>{s}</span><span>{total}</span></h3>
+                {fila.length > 0 && (
+                  <div className="pessoa" style={{ background: fila.some((p) => p.urgente) ? "#FBEAE7" : "#FDF6E7" }}>
+                    <b>Fila do setor</b> · {fila.length} sem responsável{fila.some((p) => p.urgente) ? <b style={{ color: "var(--urgent)" }}> · urgente</b> : null}
+                  </div>
+                )}
+                {comCarga.slice(0, 4).map((x) => (
+                  <div key={x.nome} className="pessoa">
+                    <b>{x.nome.split(" ").slice(0, 2).join(" ")}</b> · {x.n}
+                    {x.top && <span className="tn">{(x.top.comando || x.top.descricao.slice(0, 40)) + " — " + SITUACOES_PROV[x.top.situacao].toLowerCase()}</span>}
+                  </div>
+                ))}
+                {livres.length > 0 && <div className="pessoa"><span className="livre">livres:</span> <span className="tn" style={{ display: "inline" }}>{livres.slice(0, 8).join(", ")}{livres.length > 8 ? "…" : ""}</span></div>}
+              </div>
+            );
+          })}
+        </div>
+      </details>
+    </section>
+  );
+}
+
+/** Canal — painel consolidado (10/12; linhas fechadinhas e agrupamentos desde 11/12):
+    cada pedido numa linha que abre com a conversa, agrupado pelo critério dos chips. */
+function CanalConsolidado({ provs, eventos, hoje, euNome, meusSetores = [], leitor = false, ag }: { provs: Providencia[]; eventos: Evento[]; hoje: string; euNome: string; meusSetores?: string[]; leitor?: boolean; ag: Criterio }) {
   // O que está com o próprio juiz entra no "Agora" da mesa; aqui fica o painel dos demais.
   const abertas = ordenarProv(provs.filter((p) => aberta(p) && !((p.para === euNome || p.responsavel === euNome) && comServidor(p))));
   const d = new Date(hoje + "T12:00:00Z");
@@ -176,33 +253,37 @@ function CanalConsolidado({ provs, fichas, hoje, euNome, meusSetores = [], leito
     .filter((p) => (p.situacao === "finalizada" || p.situacao === "cancelada") && dataIso(p.alteradoEm || p.em).slice(0, 10) >= desde)
     .sort((a, b) => dataIso(b.alteradoEm || b.em).localeCompare(dataIso(a.alteradoEm || a.em)));
   if (!abertas.length && !encerradas.length) return null;
-  type Grupo = { titulo: string; alerta: string; itens: Providencia[] };
-  const grupos = new Map<string, Grupo>();
-  for (const p of abertas) {
-    const quem = p.responsavel || p.para;
-    const chave = quem ? `p|${quem}` : `s|${p.setorDestino}`;
-    let g = grupos.get(chave);
-    if (!g) {
-      if (quem) {
-        const setor = fichas.find((f) => f.nome === quem)?.setor || "";
-        g = { titulo: `Com ${quem}` + (setor ? ` — ${setor}` : ""), alerta: "", itens: [] };
-      } else {
-        g = { titulo: `Fila do setor ${p.setorDestino}`, alerta: "ninguém assumiu ainda", itens: [] };
-      }
-      grupos.set(chave, g);
-    }
-    g.itens.push(p);
-  }
+  const grupos = agruparProv(abertas, ag, eventos);
+  const nomeEv = new Map(eventos.map((e) => [e.id, e.nome]));
   return (
     <section aria-labelledby="ms-canal">
       <h2 id="ms-canal" className="sec">Canal — painel consolidado</h2>
-      <p className="sub">O que está na mesa de cada um, com a conversa de cada pedido vinculada. <Link href="/providencias">Ver tudo em Providências</Link></p>
-      {[...grupos.values()].map((g) => (
-        <div key={g.titulo} className="mesa-canal-grupo">
-          <div className="mesa-grupo"><span>{g.titulo}</span>{g.alerta && <span className="mesa-grupo-alerta">{g.alerta}</span>}</div>
-          {g.itens.map((p) => <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover={!leitor} magistrado euNome={euNome} conversa mostrarPara={false} podeAssumir={!leitor && Boolean(p.setorDestino) && !p.responsavel && meusSetores.includes(p.setorDestino)} />)}
-        </div>
-      ))}
+      <p className="sub">Cada pedido numa linha; abra para ver a conversa. <Link href="/providencias">Ver tudo em Providências</Link></p>
+      <div className="pv-chips" style={{ margin: "0 0 10px" }}>
+        <span className="rotulo">Agrupar por:</span>
+        {(Object.keys(CRITERIOS) as Criterio[]).map((c) => (
+          <Link key={c} className={`pv-chip ${ag === c ? "ativa" : ""}`} href={`/mesa?ag=${c}#ms-canal`}>{CRITERIOS[c]}</Link>
+        ))}
+      </div>
+      <div className="pv-caixa" style={{ borderTop: "3px solid var(--ink)" }}>
+        {grupos.map((g) => {
+          const ev = eventos.find((e) => e.id === g.chave);
+          const feitas = g.itens.filter((p) => !comServidor(p)).length;
+          return (
+            <div key={g.chave || "unico"}>
+              {g.rotulo && (
+                <div className="pv-grupo-rotulo pv-ev-topo">
+                  {ev ? <>⚖ {ev.nome}{ev.data ? <span className="tn"> · {ev.data.split("-").reverse().join("/")}</span> : null}</> : g.rotulo}
+                  {ev && <span className="tn">{feitas} de {g.itens.length} · equipe: {ev.equipe.slice(0, 4).map((n) => n.split(" ")[0]).join(", ")}{ev.equipe.length > 4 ? "…" : ""}</span>}
+                </div>
+              )}
+              {g.itens.map((p) => (
+                <LinhaProv key={p.id} p={p} hoje={hoje} eventoNome={ev ? "" : nomeEv.get(p.eventoId) || ""} euNome={euNome} magistrado podeMover={!leitor} podeAssumir={!leitor && Boolean(p.setorDestino) && !p.responsavel && meusSetores.includes(p.setorDestino)} />
+              ))}
+            </div>
+          );
+        })}
+      </div>
       {encerradas.length > 0 && (
         <details className="mesa-encerradas">
           <summary>Encerradas nos últimos 7 dias ({encerradas.length})</summary>
@@ -222,17 +303,21 @@ function CanalConsolidado({ provs, fichas, hoje, euNome, meusSetores = [], leito
   );
 }
 
-export default async function MinhaMesa() {
+export default async function MinhaMesa({ searchParams }: { searchParams: Promise<{ ag?: string }> }) {
   const u = await requireUser();
   const eu = await perfil(u);
   const hoje = ymd();
-  const [provsT, meusSetores, preparoT, fichasT, notasT] = await Promise.all([
+  const [provsT, meusSetores, preparoT, fichasT, notasT, eventosT, sp] = await Promise.all([
     seguro(getProvidencias()),
     setoresDe(u.email),
     seguro(getAudienciasPreparo()),
     seguro(getFichas()),
     seguro(getNotas(u.email)),
+    seguro(getEventos()),
+    searchParams,
   ]);
+  const eventos = eventosT || [];
+  const ag: Criterio = sp.ag && sp.ag in CRITERIOS ? (sp.ag as Criterio) : "evento";
   const notas = notasT || [];
   const provs = provsT || [];
   const preparo = preparoT?.lista || [];
@@ -338,6 +423,7 @@ export default async function MinhaMesa() {
           </ul>
         </div>
         {erro}
+        <FaixaEventos eventos={eventos} provs={provs} euNome={eu.nome} veTudo leitor={leitor} hoje={hoje} />
         <div className="mesa-grid">
           <div className="mesa-main">
             <section aria-labelledby="ms-agora">
@@ -345,7 +431,8 @@ export default async function MinhaMesa() {
               {agora.length === 0 && <Vazio tom="ok">Nada esperando a sua decisão. Bom sinal.</Vazio>}
               {agora.map((i) => i.el)}
             </section>
-            <CanalConsolidado provs={provs} fichas={fichas} hoje={hoje} euNome={eu.nome} meusSetores={meusSetores} leitor={leitor} />
+            <CanalConsolidado provs={provs} eventos={eventos} hoje={hoje} euNome={eu.nome} meusSetores={meusSetores} leitor={leitor} ag={ag} />
+            <CargaUnidade provs={provs} fichas={fichas} hoje={hoje} />
           </div>
           <aside className="mesa-lado">
             {pautaHoje.length > 0 && (
@@ -426,6 +513,7 @@ export default async function MinhaMesa() {
         </ul>
       </div>
       {erro}
+      <FaixaEventos eventos={eventos} provs={provs} euNome={eu.nome} veTudo={false} chefia={eu.chefia || chefeContadoria} hoje={hoje} />
       <div className="mesa-grid">
         <div className="mesa-main">
           {confChefia}
@@ -434,6 +522,24 @@ export default async function MinhaMesa() {
             {agora.length === 0 && <Vazio tom="ok">Nada pendente com você. Bom sinal.</Vazio>}
             {agora.map((i) => i.el)}
           </section>
+          {eventos.filter((e) => eventoAtivo(e, hoje) && (participaDoEvento(e, eu.nome) || eu.chefia || chefeContadoria)).map((e) => {
+            const doEv = ordenarProv(provs.filter((p) => p.eventoId === e.id));
+            if (!doEv.length) return null;
+            const feitas = doEv.filter((p) => !comServidor(p)).length;
+            return (
+              <section key={e.id} className="pv-caixa" aria-label={`Evento ${e.nome}`} id={`ev-${e.id}`}>
+                <div className="pv-caixa-topo pv-ev-topo">
+                  ⚖ {e.nome} — tudo do evento
+                  <span className="tn sub-azul">{feitas} de {doEv.length}</span>
+                  <span className="pv-barra" aria-hidden><span style={{ width: `${Math.round((feitas / Math.max(doEv.length, 1)) * 100)}%` }} /></span>
+                  <span className="sub-azul">equipe: {e.equipe.map((n) => n.split(" ")[0]).join(", ") || e.criadoPor.split(" ")[0]}</span>
+                </div>
+                {doEv.map((p) => (
+                  <LinhaProv key={p.id} p={p} hoje={hoje} mostrarEvento={false} euNome={eu.nome} podeMover={p.para === eu.nome || p.responsavel === eu.nome || p.por === eu.nome} podeAssumir={comServidor(p) && Boolean(p.setorDestino) && !p.responsavel && meusSetores.includes(p.setorDestino)} />
+                ))}
+              </section>
+            );
+          })}
           <FilaDoSetor eu={eu} lista={provs} hoje={hoje} setores={meusSetores} />
           {eu.chefia && <QuadroCarga titulo="Secretaria" prefixo="Secretaria" provs={provs} fichas={fichas} hoje={hoje} />}
           {chefeContadoria && <QuadroCarga titulo="Contadoria" prefixo="Contadoria" provs={provs} fichas={fichas} hoje={hoje} />}
