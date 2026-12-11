@@ -220,7 +220,9 @@ function copiarPauta() {
   const ini = new Date(); ini.setHours(0, 0, 0, 0);
   const fim = new Date(ini.getTime() + PAUTA_DIAS * 86400000);
   const tz = 'America/Sao_Paulo';
-  let eventos = cal.getEvents(ini, fim);
+  // os despachos agendados pelo portal têm um espelho na agenda do gabinete (tag espelhoDespacho);
+  // aqui vale o evento original da agenda de despachos, para o mesmo compromisso não sair duas vezes.
+  let eventos = cal.getEvents(ini, fim).filter(function (e) { try { return e.getTag('espelhoDespacho') !== '1'; } catch (err) { return true; } });
   try { eventos = eventos.concat(calDespachos_().getEvents(ini, fim)); } catch (err) { /* agenda de despachos ainda não criada */ }
   try { eventos = eventos.concat(calCompromissos_().getEvents(ini, fim)); } catch (err) { /* agenda de compromissos ainda não criada */ }
   eventos.sort(function (a, b) { return a.getStartTime() - b.getStartTime(); });
