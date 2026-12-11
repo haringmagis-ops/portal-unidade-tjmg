@@ -207,3 +207,62 @@ export async function getPrioridades(mes: string): Promise<{ itens: Prioridade[]
   todos.sort((a, b) => b.urgencia - a.urgencia || Number(b.legais.length > 0) - Number(a.legais.length > 0) || a.ymd.localeCompare(b.ymd));
   return { itens: todos, exemplo: false, meses: [...meses].sort().reverse() };
 }
+
+
+/* ------------------------------ meus pedidos (área do advogado) ------------------------------ */
+
+/** O que o advogado vê sobre cada pedido seu: só a situação, sem os dados internos da equipe. */
+export type MeuPedido = {
+  processo: string;
+  quando: string; // dd/mm/aaaa
+  tipo: "mensal" | "avulso";
+  situacao: "fila" | "apreciacao" | "concluido";
+};
+
+export const SITUACAO_OAB: Record<MeuPedido["situacao"], string> = {
+  fila: "Na fila",
+  apreciacao: "Em apreciação",
+  concluido: "Concluído",
+};
+
+const mapaSituacao = (s: string): MeuPedido["situacao"] =>
+  s === "finalizado" ? "concluido" : s === "andamento" ? "apreciacao" : "fila";
+
+/** Pedidos de prioridade do advogado logado (indicações do mês e pedidos avulsos), últimos 2 meses. */
+export async function meusPedidos(email: string): Promise<MeuPedido[]> {
+  if (demoMode) {
+    return [
+      { processo: "5001234-11.2025.8.13.0000", quando: "02/12/2026", tipo: "mensal", situacao: "apreciacao" },
+      { processo: "5000999-33.2026.8.13.0000", quando: "04/12/2026", tipo: "avulso", situacao: "fila" },
+      { processo: "5004321-22.2024.8.13.0000", quando: "03/11/2026", tipo: "mensal", situacao: "concluido" },
+    ];
+  }
+  const e = (email || "").trim().toLowerCase();
+  if (!e || !googleConfigured) return [];
+  const { getTarefas, chaveMensal, chaveAvulsa, tarefaDe } = await import("./tarefas");
+  const { pedidosAvulsos } = await import("./despachos");
+  const agora = new Date();
+  const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const mesAtual = ym(agora);
+  const anterior = new Date(agora.getFullYear(), agora.getMonth() - 1, 1);
+  const meses = [mesAtual, ym(anterior)];
+  const tarefas = await getTarefas().catch(() => new Map());
+  const out: MeuPedido[] = [];
+  for (const mes of meses) {
+    const [{ itens }, avulsos] = await Promise.all([
+      getPrioridades(mes).catch(() => ({ itens: [] as Prioridade[], exemplo: false, meses: [] as string[] })),
+      pedidosAvulsos(mes).catch(() => []),
+    ]);
+    for (const p of itens) {
+      if ((p.email || "").trim().toLowerCase() !== e) continue;
+      const t = tarefaDe(tarefas, chaveMensal(mes, p.numero, p.email || p.oab || p.advogado));
+      out.push({ processo: p.numero, quando: p.recebido.slice(0, 10), tipo: "mensal", situacao: mapaSituacao(t.situacao) });
+    }
+    for (const a of avulsos) {
+      if ((a.email || "").trim().toLowerCase() !== e) continue;
+      const t = tarefaDe(tarefas, chaveAvulsa(a.recebido, a.processo));
+      out.push({ processo: a.processo, quando: a.recebido.slice(0, 10), tipo: "avulso", situacao: mapaSituacao(t.situacao) });
+    }
+  }
+  return out;
+}
