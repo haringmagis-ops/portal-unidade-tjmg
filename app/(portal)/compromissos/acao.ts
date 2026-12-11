@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/user";
-import { perfil } from "@/lib/papel";
+import { ehVisitante, perfil } from "@/lib/papel";
 import { getCompromissos, gravarCompromisso, SITUACOES_COMP, TIPOS_COMP, type SituacaoComp, type TipoComp } from "@/lib/compromissos";
 
 export type EstadoComp = { ok?: boolean; erro?: string; vez?: number; agenda?: string };
@@ -15,6 +15,7 @@ function revalidar() {
 
 export async function salvarCompromisso(antes: EstadoComp, f: FormData): Promise<EstadoComp> {
   const u = await requireUser();
+  if (await ehVisitante(u)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(u);
   const id = t(f, "id", 40);
   const d = {
@@ -48,6 +49,7 @@ export async function salvarCompromisso(antes: EstadoComp, f: FormData): Promise
 
 export async function mudarSituacao(antes: EstadoComp, f: FormData): Promise<EstadoComp> {
   const u = await requireUser();
+  if (await ehVisitante(u)) return { erro: "Juiz visitante tem acesso somente de leitura." };
   const eu = await perfil(u);
   const id = t(f, "id", 40);
   const situacao = t(f, "situacao") as SituacaoComp;
