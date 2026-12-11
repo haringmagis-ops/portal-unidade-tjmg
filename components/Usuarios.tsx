@@ -3,7 +3,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { removerUsuario, salvarUsuario, type EstadoUsuario } from "@/app/(portal)/usuarios/acao";
 import type { Usuario } from "@/lib/usuarios";
 
-export const CARGOS = ["Juiz", "Assessor", "Chefe de Secretaria", "Chefe de Contadoria", "Servidor", "Estagiário", "Colaborador", "Outros"];
+export const CARGOS = ["Juiz", "Juiz visitante", "Assessor", "Chefe de Secretaria", "Chefe de Contadoria", "Servidor", "Estagiário", "Colaborador", "Outros"];
 
 /** Lista de cargos; um cargo antigo fora da lista aparece também, para não se perder ao editar. */
 function SelCargo({ atual = "" }: { atual?: string }) {
