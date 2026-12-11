@@ -46,8 +46,23 @@ export const SETORES = ["Juiz", "Gabinete", "Secretaria", "Contadoria", "CEJUSC"
 const sim = (v = "") => /^(s|sim|x|1|true)$/i.test(v.trim());
 export const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
+/** Fichas de exemplo do modo demonstração. */
+function fichasExemplo(): Ficha[] {
+  const base = { linha: 0, id: "", subsetor: "", vinculo: "", coordena: false, atribuicoes: "", ramal: "", email: "", whatsapp: "", foto: "", ordem: "", apelido: "", dia: 0, mes: 0, ausencia: "", naoExibir: true, confirmado: "", msg: "", msgAprovada: "", obs: "" };
+  return [
+    { ...base, setor: "Juiz", nome: "Juiz(a) da unidade", cargo: "Juiz(a) de Direito", perfil: "Juiz" },
+    { ...base, setor: "Gabinete", nome: "Assessor(a) (exemplo)", cargo: "Assessor(a) do Juiz", perfil: "Assessor" },
+    { ...base, setor: "Secretaria", nome: "Servidora A (exemplo)", cargo: "Servidora", perfil: "Servidor" },
+    { ...base, setor: "Secretaria", nome: "Servidor B (exemplo)", cargo: "Servidor", perfil: "Servidor" },
+    { ...base, setor: "Secretaria", nome: "Servidor C (exemplo)", cargo: "Servidor", perfil: "Servidor" },
+    { ...base, setor: "Contadoria", nome: "Chefe de Contadoria (exemplo)", cargo: "Chefe de Contadoria", perfil: "Chefe de Contadoria" },
+    { ...base, setor: "CEJUSC", nome: "Conciliador(a) (exemplo)", cargo: "Conciliador(a)", perfil: "Servidor" },
+    { ...base, setor: "Apoio", nome: "Chefe de Secretaria (exemplo)", cargo: "Chefe de Secretaria", perfil: "Chefe de Secretaria" },
+  ];
+}
+
 export async function getFichas(revalidate = 60): Promise<Ficha[]> {
-  if (!googleConfigured || !config.sheetMuralId) return [];
+  if (!googleConfigured || !config.sheetMuralId) return demoMode ? fichasExemplo() : [];
   const rows = await readSheet(config.sheetMuralId, "Equipe!A2:W400", revalidate);
   return rows
     .map((r, i) => {
