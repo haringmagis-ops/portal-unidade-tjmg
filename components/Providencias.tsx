@@ -14,27 +14,31 @@ export type ProvView = {
   descricao: string;
   prazo: string;
   urgente: boolean;
-  situacao: "pendente" | "andamento" | "cumprida" | "ajuste" | "finalizada" | "cancelada";
+  situacao: "pendente" | "andamento" | "aguardando" | "cumprida" | "ajuste" | "finalizada" | "cancelada";
   resposta: string;
   alteradoPor: string;
   alteradoEm: string;
   setorDestino: string;
   responsavel: string;
+  comando: string;
+  eventoId: string;
   historico: { em: string; por: string; situacao: string; nota: string }[];
 };
 
 const SIT: Record<string, string> = {
   pendente: "Pendente",
   andamento: "Em andamento",
+  aguardando: "Aguardando terceiro",
   cumprida: "Cumprida – aguardando conferência",
   ajuste: "Reaberta para ajuste",
   finalizada: "Finalizada",
   cancelada: "Cancelada",
 };
-const COR: Record<string, string> = { pendente: "pendente", andamento: "publicado", cumprida: "concluido", ajuste: "atrasado", finalizada: "concluido", cancelada: "cancelado" };
+const COR: Record<string, string> = { pendente: "pendente", andamento: "publicado", aguardando: "pendente", cumprida: "concluido", ajuste: "atrasado", finalizada: "concluido", cancelada: "cancelado" };
 const VERBO: Record<string, string> = {
   pendente: "pediu",
   andamento: "marcou em andamento",
+  aguardando: "marcou aguardando terceiro",
   cumprida: "marcou como cumprida",
   ajuste: "reabriu para ajuste",
   finalizada: "finalizou",
@@ -46,12 +50,14 @@ const VERBO: Record<string, string> = {
 };
 const br = (ymd: string) => (ymd ? ymd.split("-").reverse().join("/") : "");
 
-export function FormProvidencia({ equipe, setores = [], juizes = [], inicial, aoSalvar, sugestao }: { equipe: string[]; setores?: string[]; juizes?: string[]; inicial?: ProvView; aoSalvar?: () => void; sugestao?: { para?: string; processo?: string; origem?: string; descricao?: string; prazo?: string } }) {
+export function FormProvidencia({ equipe, setores = [], juizes = [], comandos = [], eventos = [], inicial, aoSalvar, sugestao }: { equipe: string[]; setores?: string[]; juizes?: string[]; comandos?: string[]; eventos?: { id: string; nome: string }[]; inicial?: ProvView; aoSalvar?: () => void; sugestao?: { para?: string; processo?: string; origem?: string; descricao?: string; prazo?: string } }) {
   const [estado, acao, enviando] = useActionState<EstadoProv, FormData>(pedirProvidencia, {});
   const form = useRef<HTMLFormElement>(null);
   const ultimo = useRef(0);
   const [ultimoPara, setUltimoPara] = useState("");
   const [destino, setDestino] = useState<"servidor" | "setor">("servidor");
+  const [comando, setComando] = useState("");
+  const [eventoSel, setEventoSel] = useState("");
   const paraSetor = !inicial && setores.length > 0 && destino === "setor";
   useEffect(() => {
     if (estado.ok && estado.vez && estado.vez !== ultimo.current) {
@@ -114,6 +120,18 @@ export function FormProvidencia({ equipe, setores = [], juizes = [], inicial, ao
           </select>
         </label>
       )}
+      {!i && comandos.length > 0 && (
+        <div className="campo comp-inteiro">
+          <span className="rot">O que fazer</span>
+          <input type="hidden" name="comando" value={comando} />
+          <div className="pv-pills" role="radiogroup" aria-label="Comando">
+            {comandos.map((c) => (
+              <button key={c} type="button" className={`pv-pill ${comando === c ? "ativa" : ""}`} aria-pressed={comando === c} onClick={() => setComando((v) => (v === c ? "" : c))}>{c}</button>
+            ))}
+            <button type="button" className={`pv-pill ${comando === "" ? "ativa" : ""}`} aria-pressed={comando === ""} onClick={() => setComando("")}>Outro</button>
+          </div>
+        </div>
+      )}
       <label className="campo">
         <span className="rot">Processo <span className="opc">opcional</span></span>
         <input name="processo" className="ent proc-ent" inputMode="numeric" maxLength={40} defaultValue={i?.processo ?? sg?.processo} placeholder="0000000-00.0000.8.13.0000" />
@@ -125,6 +143,32 @@ export function FormProvidencia({ equipe, setores = [], juizes = [], inicial, ao
           {ORIGENS.map((o) => <option key={o}>{o}</option>)}
         </select>
       </label>
+      {!i && (
+        <label className="campo">
+          <span className="rot">Evento <span className="opc">opcional</span></span>
+          <select name="evento" className="ent" value={eventoSel} onChange={(e) => setEventoSel(e.target.value)}>
+            <option value="">— sem evento</option>
+            {eventos.map((ev) => <option key={ev.id} value={ev.id}>{ev.nome}</option>)}
+            <option value="novo">+ criar evento…</option>
+          </select>
+        </label>
+      )}
+      {!i && eventoSel === "novo" && (
+        <>
+          <label className="campo">
+            <span className="rot">Nome do evento</span>
+            <input name="eventoNome" className="ent" maxLength={80} required placeholder="Ex.: Júri 15/12" />
+          </label>
+          <label className="campo">
+            <span className="rot">Data do evento <span className="opc">opcional</span></span>
+            <input type="date" name="eventoData" className="ent" />
+          </label>
+          <label className="campo prov-urg">
+            <input type="checkbox" name="eventoGrande" value="1" />
+            <span>Grande evento (vira botão no topo da mesa)</span>
+          </label>
+        </>
+      )}
       <label className="campo comp-inteiro">
         <span className="rot">Providência</span>
         <textarea name="descricao" className="ent" rows={3} maxLength={2000} required defaultValue={i?.descricao ?? sg?.descricao}
@@ -164,7 +208,7 @@ export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = 
   const [estado, acao, enviando] = useActionState<EstadoProv, FormData>(mudarProvidencia, {});
   const [estadoI, acaoI, enviandoI] = useActionState<EstadoProv, FormData>(interagirProvidencia, {});
   const [editando, setEditando] = useState(false);
-  const [nota, setNota] = useState<"" | "cumprida" | "ajuste" | "comentar">("");
+  const [nota, setNota] = useState<"" | "cumprida" | "ajuste" | "comentar" | "aguardando">("");
   const campo = useRef<HTMLInputElement>(null);
   const mudar = (situacao: string, comNota = false) => {
     const f = new FormData();
@@ -182,7 +226,7 @@ export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = 
   };
   const feito = Boolean(estado.ok || estadoI.ok);
   const ocupado = enviando || enviandoI;
-  const comServidor = p.situacao === "pendente" || p.situacao === "andamento" || p.situacao === "ajuste";
+  const comServidor = p.situacao === "pendente" || p.situacao === "andamento" || p.situacao === "aguardando" || p.situacao === "ajuste";
   const aberta = comServidor || p.situacao === "cumprida";
   const vencida = comServidor && p.prazo && p.prazo < hoje;
   const semResponsavel = Boolean(p.setorDestino) && !p.responsavel;
@@ -191,6 +235,7 @@ export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = 
     <article className={`prov s-${p.situacao} ${p.urgente && comServidor ? "prov-urgente" : ""}`}>
       <div className="comp-topo">
         {p.urgente && comServidor && <span className="comp-sit s-atrasado">Urgente</span>}
+        {p.comando && <span className="comp-sit s-publicado">{p.comando}</span>}
         <span className={`comp-sit s-${COR[p.situacao]}`}>{SIT[p.situacao]}</span>
         {p.setorDestino && <span className="comp-sit s-pendente">Setor: {p.setorDestino}</span>}
         {p.setorDestino && p.responsavel && <span className="comp-sit s-concluido">Assumida por {p.responsavel.split(" ")[0]}</span>}
@@ -237,6 +282,9 @@ export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = 
           {podeMover && p.situacao !== "andamento" && comServidor && (
             <button type="button" className="btn-texto" disabled={ocupado} onClick={() => mudar("andamento")}>Em andamento</button>
           )}
+          {podeMover && p.situacao !== "aguardando" && comServidor && (p.para === euNome || p.responsavel === euNome) && (
+            <button type="button" className="btn-texto" disabled={ocupado} onClick={() => setNota((v) => (v === "aguardando" ? "" : "aguardando"))}>Aguardando terceiro</button>
+          )}
           {podeMover && comServidor && (
             <button type="button" className="btn btn-principal btn-p" disabled={ocupado} onClick={() => setNota((v) => (v === "cumprida" ? "" : "cumprida"))}>Cumprida</button>
           )}
@@ -272,7 +320,7 @@ export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = 
             ref={campo}
             className="ent"
             maxLength={1000}
-            placeholder={nota === "cumprida" ? "O que foi feito (opcional, quem pediu vê)" : nota === "comentar" ? "Sua mensagem (todos os envolvidos e o juiz veem)" : "O que precisa ser ajustado"}
+            placeholder={nota === "cumprida" ? "O que foi feito (opcional, quem pediu vê)" : nota === "comentar" ? "Sua mensagem (todos os envolvidos e o juiz veem)" : nota === "aguardando" ? "De quem se espera o quê (opcional)" : "O que precisa ser ajustado"}
           />
           <button
             type="button"
@@ -280,7 +328,7 @@ export function ProvidenciaItem({ p, hoje, podeMover, magistrado, mostrarPara = 
             disabled={ocupado}
             onClick={() => (nota === "comentar" ? interagir("comentar", true) : mudar(nota, true))}
           >
-            {nota === "cumprida" ? "Confirmar" : nota === "comentar" ? "Enviar" : "Reabrir"}
+            {nota === "cumprida" ? "Confirmar" : nota === "comentar" ? "Enviar" : nota === "aguardando" ? "Marcar" : "Reabrir"}
           </button>
         </div>
       )}
