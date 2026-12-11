@@ -86,3 +86,76 @@
 .nota-form { display: grid; gap: 8px; margin-top: 12px; }
 .nota-form-linha { display: flex; gap: 8px; }
 .nota-form-linha .ent:first-child { flex: 1; min-width: 0; }
+
+/* ===== Providências 3.0 (11/12/2026): linhas fechadinhas, eventos, comandos ===== */
+
+/* A linha fechada, como os avisos: tudo visível sem abrir. */
+.pv-linha { border-bottom: 1px solid var(--line); background: #fff; }
+.pv-linha:first-of-type { border-radius: var(--gov-raio) var(--gov-raio) 0 0; }
+.pv-linha:last-of-type { border-bottom: 0; border-radius: 0 0 var(--gov-raio) var(--gov-raio); }
+.pv-linha.urgente > summary { background: #FBEAE7; }
+.pv-linha > summary { display: flex; align-items: center; gap: 10px; padding: 10px 16px; cursor: pointer; list-style: none; }
+.pv-linha > summary::-webkit-details-marker { display: none; }
+.pv-linha > summary:hover { background: var(--field); }
+.pv-linha.urgente > summary:hover { background: #f7ded9; }
+.pv-urg { color: var(--urgent); font-weight: 800; width: 10px; flex: none; }
+.pv-tit { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-det { color: var(--slate); font-size: 12.5px; }
+.pv-ev { background: var(--azul-tint); color: #163E70; border-radius: 999px; padding: 2px 10px; font-size: 11.5px; font-weight: 700; margin-left: 6px; white-space: nowrap; }
+.pv-quem { font-size: 12.5px; white-space: nowrap; flex: none; color: var(--ink); }
+.pv-prazo { font-size: 12px; color: var(--slate); white-space: nowrap; flex: none; }
+.pv-prazo.vence { color: var(--urgent); font-weight: 700; }
+.pv-sit { border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 700; white-space: nowrap; flex: none; border: 1px solid var(--line); }
+.pv-sit.verde { background: #E8F0EC; color: var(--c-verde); border-color: #CBDDD2; }
+.pv-sit.amarelo { background: #FDF6E7; color: #8a6d1a; border-color: #EADFBC; }
+.pv-sit.terra { background: #FDEDEB; color: var(--urgent); border-color: #F5C6BF; }
+.pv-sit.cinza { background: var(--field); color: var(--slate); }
+.pv-seta { color: var(--slate); flex: none; transition: transform 0.15s; }
+.pv-linha[open] > .pv-seta, .pv-linha[open] > summary .pv-seta { transform: rotate(90deg); }
+.pv-aberta { padding: 4px 16px 14px; }
+.pv-aberta .prov { border: 0; box-shadow: none; padding: 0; background: none; }
+@media (max-width: 760px) { .pv-quem { display: none; } .pv-tit { white-space: normal; } }
+
+/* Caixa que junta as linhas (faixa azul + lista). */
+.pv-caixa { background: #fff; border: 1px solid var(--line); border-radius: var(--gov-raio); border-top: 3px solid var(--ink); overflow: hidden; min-width: 0; max-width: 100%; }
+.pv-linha > summary { min-width: 0; }
+.pv-caixa > *, .pv-caixa > div > * { min-width: 0; max-width: 100%; }
+.pv-linha { min-width: 0; }
+.pv-caixa > .pv-caixa-topo { background: var(--azul-fundo); color: #163E70; padding: 9px 16px; font-family: var(--serifa); font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pv-caixa > .pv-caixa-topo .sub-azul { font-size: 12px; font-weight: 500; color: #4a5d75; }
+.pv-grupo-rotulo { padding: 9px 16px 4px; font-size: 12.5px; font-weight: 700; color: #163E70; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pv-grupo-rotulo .tn { font-weight: 500; color: var(--slate); }
+
+/* Chips de agrupamento e botões de grandes eventos. */
+.pv-chips { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+.pv-chips .rotulo { color: var(--slate); font-weight: 600; }
+.pv-chip { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px 13px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.pv-chip:hover { border-color: #163E70; color: #163E70; }
+.pv-chip.ativa { background: #163E70; border-color: #163E70; color: #fff; }
+.pv-eventos { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; font-size: 12.5px; }
+.pv-evento-btn { background: #163E70; color: #fff; border-radius: 999px; padding: 5px 15px; font-weight: 700; text-decoration: none; font-size: 12.5px; }
+.pv-evento-btn:hover { background: #102c50; }
+.pv-evento-btn .tn { font-weight: 500; opacity: 0.85; }
+.pv-evento-btn.pedir { background: #fff; border: 1.5px dashed #163E70; color: #163E70; font-weight: 600; }
+.pv-evento-btn.pedir:hover { border-style: solid; }
+
+/* Pílulas do catálogo de comandos no formulário. */
+.pv-pills { display: flex; gap: 7px; flex-wrap: wrap; }
+.pv-pill { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; color: var(--ink); }
+.pv-pill:hover { border-color: var(--ink); }
+.pv-pill.ativa { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
+
+/* Cabeçalho do grupo-evento: progresso e equipe. */
+.pv-ev-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pv-barra { width: 130px; height: 7px; background: var(--azul-tint); border-radius: 999px; overflow: hidden; flex: none; }
+.pv-barra > span { display: block; height: 100%; background: var(--c-verde); }
+.pv-equipe { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 11.5px; color: #4a5d75; }
+.pv-equipe .nome { background: var(--azul-tint); color: #163E70; border-radius: 999px; padding: 2px 9px; font-weight: 700; display: inline-flex; gap: 5px; align-items: center; }
+.pv-equipe .nome button { border: 0; background: none; color: var(--terra); font-weight: 800; cursor: pointer; padding: 0; font-size: 12px; line-height: 1; }
+
+/* Painel da unidade (só o juiz): quem está com o quê, por setor. */
+.pv-unidade { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; padding: 12px 16px; }
+.pv-unidade h3 { margin: 0 0 6px; font-size: 13px; color: #163E70; display: flex; justify-content: space-between; }
+.pv-unidade .pessoa { border: 1px solid var(--line); border-radius: 12px; padding: 7px 11px; font-size: 12.5px; margin-bottom: 6px; }
+.pv-unidade .pessoa .tn { display: block; color: var(--slate); font-size: 11.5px; margin-top: 2px; }
+.pv-unidade .livre { color: var(--c-verde); font-weight: 600; }
