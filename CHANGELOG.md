@@ -2,6 +2,11 @@
 
 Cada linha diz o que mudou e se a unidade precisa fazer algo. **"Apps Script: sim"** significa que é preciso colar de novo os arquivos indicados de `apps-script/` e publicar uma nova versão do app da Web (o Claude faz isso pela skill).
 
+## 2026-12-11 — versão 2.3
+
+- **Consertos do celular:** a pauta do Início no modo estreito ainda esperava a coluna "Processo" (removida na 2.1) e desarrumava o bloco — agora cada compromisso é um bloco limpo, com uma barra só no próximo; e a coluna lateral da Minha mesa (Pauta de hoje, Despachos com advogados) não sai mais do limite da tela.
+- **O que a unidade precisa fazer:** nada. Apps Script: **não**.
+
 ## 2026-12-11 — versão 2.2
 
 - **Botões de ação no Início:** Aviso · Assinatura · Providência · Compromisso · Despacho · Foto da comarca — atalhos de criação logo abaixo da saudação; no celular, empilham e facilitam muito o uso.
