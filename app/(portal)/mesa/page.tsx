@@ -91,9 +91,11 @@ function MinhaSemana({ provs, preparo, hoje }: { provs: Providencia[]; preparo: 
 
 /** Quadro da chefia: a carga do setor, pessoa a pessoa. Só a chefia do setor e o juiz veem. */
 function QuadroCarga({ titulo, prefixo, provs, fichas, hoje }: { titulo: string; prefixo: string; provs: Providencia[]; fichas: Ficha[]; hoje: string }) {
-  const nomes = new Set(fichas.filter((f) => f.setor === prefixo).map((f) => f.nome));
+  // "Secretaria" cobre também setores como "Secretaria Cível" e "Secretaria Criminal".
+  const doPrefixo = (s: string) => s === prefixo || s.startsWith(prefixo + " ") || s.startsWith(prefixo + "/");
+  const nomes = new Set(fichas.filter((f) => doPrefixo(f.setor)).map((f) => f.nome));
   const doSetor = provs.filter(
-    (p) => comServidor(p) && (p.setorDestino === prefixo || p.setorDestino.startsWith(prefixo + "/") || nomes.has(p.para) || nomes.has(p.responsavel)),
+    (p) => comServidor(p) && (doPrefixo(p.setorDestino) || nomes.has(p.para) || nomes.has(p.responsavel)),
   );
   const semResp = doSetor.filter((p) => p.setorDestino && !p.responsavel);
   const porPessoa = new Map<string, { n: number; urg: number; venc: number }>();
@@ -164,7 +166,7 @@ function DeOndeVem({ texto }: { texto: string }) {
 /** Canal — painel consolidado (10/12): cada pedido com as respostas vinculadas,
     agrupado por quem está com ele — um painel consolidado dos painéis dos servidores.
     Pendentes de finalização sempre; encerradas dos últimos 7 dias recolhidas no fim. */
-function CanalConsolidado({ provs, fichas, hoje, euNome, meusSetores = [] }: { provs: Providencia[]; fichas: Ficha[]; hoje: string; euNome: string; meusSetores?: string[] }) {
+function CanalConsolidado({ provs, fichas, hoje, euNome, meusSetores = [], leitor = false }: { provs: Providencia[]; fichas: Ficha[]; hoje: string; euNome: string; meusSetores?: string[]; leitor?: boolean }) {
   // O que está com o próprio juiz entra no "Agora" da mesa; aqui fica o painel dos demais.
   const abertas = ordenarProv(provs.filter((p) => aberta(p) && !((p.para === euNome || p.responsavel === euNome) && comServidor(p))));
   const d = new Date(hoje + "T12:00:00Z");
@@ -198,7 +200,7 @@ function CanalConsolidado({ provs, fichas, hoje, euNome, meusSetores = [] }: { p
       {[...grupos.values()].map((g) => (
         <div key={g.titulo} className="mesa-canal-grupo">
           <div className="mesa-grupo"><span>{g.titulo}</span>{g.alerta && <span className="mesa-grupo-alerta">{g.alerta}</span>}</div>
-          {g.itens.map((p) => <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover magistrado euNome={euNome} conversa mostrarPara={false} podeAssumir={Boolean(p.setorDestino) && !p.responsavel && meusSetores.includes(p.setorDestino)} />)}
+          {g.itens.map((p) => <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover={!leitor} magistrado euNome={euNome} conversa mostrarPara={false} podeAssumir={!leitor && Boolean(p.setorDestino) && !p.responsavel && meusSetores.includes(p.setorDestino)} />)}
         </div>
       ))}
       {encerradas.length > 0 && (
@@ -245,8 +247,9 @@ export default async function MinhaMesa() {
   );
   const erro = !provsT && <Vazio tom="erro">Não foi possível ler as providências agora. Tente de novo em alguns minutos.</Vazio>;
 
-  /* ---------------- Mesa do magistrado ---------------- */
-  if (eu.magistrado) {
+  /* ---------------- Mesa do magistrado (o juiz visitante vê a mesma mesa, em leitura) ---------------- */
+  if (eu.magistrado || eu.visitante) {
+    const leitor = eu.visitante;
     const [filaT, avisosT, pautaT] = await Promise.all([seguro(getFila(0)), seguro(getAvisos()), seguro(getPauta(hoje, 1))]);
     const fila = filaT?.pedidos || [];
     const urgentes = fila.filter((p) => p.cor === "urgente");
@@ -295,7 +298,7 @@ export default async function MinhaMesa() {
                     <div className="prov-desc" style={{ fontSize: 15 }}>Assinar: {p.ato}</div>
                     <div className="comp-rodape muted" style={{ margin: 0 }}>Pedido por {p.servidor} · {p.processo} · {p.recebido}</div>
                   </div>
-                  <BotaoAssinado recebido={p.recebido} processo={p.processo} ato={p.ato} />
+                  {!leitor && <BotaoAssinado recebido={p.recebido} processo={p.processo} ato={p.ato} />}
                 </li>
               ))}
             </ul>
@@ -306,18 +309,18 @@ export default async function MinhaMesa() {
     // Providências pedidas AO juiz (por servidor, direto ou pelo setor "Juiz" já assumidas): entram no Agora dele.
     const minhasJuiz = ordenarProv(provs.filter((p) => (p.para === eu.nome || p.responsavel === eu.nome) && comServidor(p)));
     for (const p of minhasJuiz.slice(0, 8)) {
-      agora.push({ k: `${p.urgente ? 2 : 4}|2|${dataIso(p.em)}`, el: <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover magistrado euNome={eu.nome} /> });
+      agora.push({ k: `${p.urgente ? 2 : 4}|2|${dataIso(p.em)}`, el: <ProvidenciaItem key={p.id} p={p} hoje={hoje} podeMover={!leitor} magistrado euNome={eu.nome} /> });
     }
     for (const d of despHoje) {
       agora.push({
         k: `3|0|${d.inicio}`,
-        el: <Tarefa key={d.id} tom="azul" badges={[{ txt: `hoje, ${hora(d.inicio)}`, tom: "info" }, { txt: "despacho com advogado" }]} titulo={d.titulo} meta={d.processo ? `Processo ${d.processo}` : undefined} acao={<p className="sub" style={{ margin: 0 }}><Link href="/magistrado">Ver na área do magistrado</Link></p>} />,
+        el: <Tarefa key={d.id} tom="azul" badges={[{ txt: `hoje, ${hora(d.inicio)}`, tom: "info" }, { txt: "despacho com advogado" }]} titulo={d.titulo} meta={d.processo ? `Processo ${d.processo}` : undefined} acao={leitor ? undefined : <p className="sub" style={{ margin: 0 }}><Link href="/magistrado">Ver na área do magistrado</Link></p>} />,
       });
     }
     if (avisosPend.length) {
       agora.push({
         k: `6|9|z`,
-        el: <Tarefa key="avisos" badges={[{ txt: `${avisosPend.length} aviso${avisosPend.length === 1 ? "" : "s"} a validar` }]} titulo={avisosPend.map((a) => `"${a.titulo}"`).join(" · ").slice(0, 120)} acao={<p className="sub" style={{ margin: 0 }}><Link href="/magistrado">Validar na área do magistrado</Link></p>} />,
+        el: <Tarefa key="avisos" badges={[{ txt: `${avisosPend.length} aviso${avisosPend.length === 1 ? "" : "s"} a validar` }]} titulo={avisosPend.map((a) => `"${a.titulo}"`).join(" · ").slice(0, 120)} acao={leitor ? undefined : <p className="sub" style={{ margin: 0 }}><Link href="/magistrado">Validar na área do magistrado</Link></p>} />,
       });
     }
     agora.sort((a, b) => a.k.localeCompare(b.k));
@@ -325,7 +328,7 @@ export default async function MinhaMesa() {
     return (
       <main className="pagina">
         <div className="mesa-topo">
-          {cab("Tudo o que espera a sua decisão, na ordem.")}
+          {cab(leitor ? "Visão de leitura do juiz visitante — você acompanha a unidade, sem alterar nada." : "Tudo o que espera a sua decisão, na ordem.")}
           <ul className="mesa-chips">
             <li className={urgentes.length ? "terra" : ""}><b>{fila.length}</b>assinatura{fila.length === 1 ? "" : "s"}{urgentes.length ? ` (${urgentes.length} urgente${urgentes.length === 1 ? "" : "s"})` : ""}</li>
             <li className={conferir.length ? "verde" : ""}><b>{conferir.length}</b>para conferir</li>
@@ -342,7 +345,7 @@ export default async function MinhaMesa() {
               {agora.length === 0 && <Vazio tom="ok">Nada esperando a sua decisão. Bom sinal.</Vazio>}
               {agora.map((i) => i.el)}
             </section>
-            <CanalConsolidado provs={provs} fichas={fichas} hoje={hoje} euNome={eu.nome} meusSetores={meusSetores} />
+            <CanalConsolidado provs={provs} fichas={fichas} hoje={hoje} euNome={eu.nome} meusSetores={meusSetores} leitor={leitor} />
           </div>
           <aside className="mesa-lado">
             {pautaHoje.length > 0 && (
@@ -367,7 +370,7 @@ export default async function MinhaMesa() {
                       </li>
                     ))}
                   </ul>
-                  <p className="sub" style={{ margin: "10px 0 0" }}><Link href="/magistrado">Ver na área do magistrado</Link></p>
+                  {!leitor && <p className="sub" style={{ margin: "10px 0 0" }}><Link href="/magistrado">Ver na área do magistrado</Link></p>}
                 </div>
               </section>
             )}
