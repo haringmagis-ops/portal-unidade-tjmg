@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const u = await getUnidade();
-  const papeis = await perfil(user).catch(() => ({ nome: user.name, magistrado: false, chefia: false, admin: false }));
+  const papeis = await perfil(user).catch(() => ({ nome: user.name, magistrado: false, chefia: false, admin: false, visitante: false }));
   const prod = await paineisProdutividade(user).catch(() => ({ gabinete: false, secretaria: false, oficiais: false }));
   const rx = await acessoRaioX(user).catch(() => ({ ver: false, enviar: false, atribuir: false }));
   // Faixa "Críticos agora": só para quem vê o Raio-X (juízes, assessor do juiz e Chefe de Secretaria).
@@ -26,7 +26,7 @@ export default async function PortalLayout({ children }: { children: React.React
     const atual = await rodadaAtual().catch(() => undefined);
     if (atual) { crit = criticos(atual.modelo); corte = (atual.modelo.dataCorte || "").split("-").reverse().join("/"); }
   }
-  const papel = [papeis.magistrado ? "Juiz de Direito" : papeis.chefia ? "Chefia de Secretaria" : "", papeis.admin ? "administrador" : ""].filter(Boolean).join(", ");
+  const papel = [papeis.magistrado ? "Juiz de Direito" : papeis.visitante ? "Juiz visitante · leitura" : papeis.chefia ? "Chefia de Secretaria" : "", papeis.admin ? "administrador" : ""].filter(Boolean).join(", ");
   return (
     <div className="casca">
       <a href="#conteudo" className="skip">Pular para o conteúdo</a>
