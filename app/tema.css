@@ -254,6 +254,14 @@ h1[class], h2[class], h3[class], .porta h2, .cartao h2 { font-weight: 500; }
   .c-na { font-size: 11.5px; }
 }
 
+/* "Seus pedidos de prioridade" na área da advocacia */
+.oab-pedidos { margin-top: 22px; }
+.oab-pedidos-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.oab-pedidos-lista li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; border-top: 1px solid var(--line-soft); padding-top: 8px; font-size: 14px; }
+.oab-pedidos-lista li:first-child { border-top: 0; padding-top: 0; }
+.oab-ped-proc { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+.oab-pedidos-lista .etq-c { margin-left: auto; }
+
 /* entrada: botões dos dois quadros na mesma altura (linhas compartilhadas) */
 @media (min-width: 761px) {
   .portas:not(.portas-oab) { grid-template-rows: repeat(6, auto); row-gap: 0; }
