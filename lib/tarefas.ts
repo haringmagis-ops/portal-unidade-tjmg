@@ -102,7 +102,7 @@ export async function nomesJuizes(): Promise<string[]> {
   try {
     const rows = await readSheet(config.sheetMuralId, "Acessos!A2:C500", 300);
     const nomes = rows
-      .filter((r) => /juiz/i.test(r[2] || "") && !/procurador/i.test(r[2] || ""))
+      .filter((r) => /juiz/i.test(r[2] || "") && !/procurador/i.test(r[2] || "") && !/visitante/i.test(r[2] || ""))
       .map((r) => (r[1] || "").trim())
       .filter(Boolean);
     return [...new Set(nomes)].sort((a, b) => a.localeCompare(b, "pt-BR"));
